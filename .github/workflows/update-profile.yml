@@ -8,7 +8,7 @@ on:
     branches:
       - main
     paths:
-      - "scripts/generate_svgs.py"
+      - "scripts/GenerateSvgs.java"
       - ".github/workflows/update-profile.yml"
 
 permissions:
@@ -21,10 +21,11 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - name: Set up Java
+        uses: actions/setup-java@v4
         with:
-          python-version: "3.12"
+          distribution: "temurin"
+          java-version: "17"
 
       - name: Generate profile SVGs
         env:
@@ -32,7 +33,7 @@ jobs:
           # to include private repository contributions in year-in-code.svg and fish-tank.svg.
           GH_PROFILE_TOKEN: ${{ secrets.GH_PROFILE_TOKEN }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: python scripts/generate_svgs.py --out-dir assets
+        run: java scripts/GenerateSvgs.java --out-dir assets
 
       - name: Commit updated SVGs
         run: |
