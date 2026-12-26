@@ -33,20 +33,28 @@ PROFILE = {
     "first_name": "Tejas",
     "last_name_accent": "B",
     "last_name_rest": "ambadkar",
-    "tagline": "Java Full Stack Developer / Spring Boot & GenAI / Senior Engineer @ Nagarro",
+    "tagline": "Java Full Stack Developer / AI Developer / Senior Engineer",
     "pill_primary": "@Bambadkartejas",
     "pill_status": "5+ yrs exp · shipping in public",
-    "about_headline": "I build enterprise systems that are built to scale.",
-    "about_lines": [
-        "Senior Engineer at Nagarro with 5+ years of experience (including TCS) building Java 17 & Spring Boot",
-        "microservices, Angular 11 enterprise interfaces, and containerized Kubernetes deployments.",
-        "Focused on resilient backend architecture, Oracle SQL, and observability with Datadog, ELK & AppDynamics.",
+    "about_headline": "Turning complex business challenges into scalable full-stack solutions",
+    "about_paragraphs": [
+        [
+            "I'm a Full Stack Developer & Senior Engineer with 5+ years of experience combined across Nagarro and",
+            "Tata Consultancy Services (TCS), designing, developing, and maintaining scalable enterprise applications.",
+            "My focus is on building systems that are secure, observable, and built to scale — from Java 17 & Spring Boot",
+            "microservices to Angular 11 frontend workflows.",
+        ],
+        [
+            "I work across the full application lifecycle: building RESTful & SOAP APIs, migrating legacy monoliths to",
+            "microservices, deploying containerized apps in Kubernetes pods, optimizing Oracle SQL & batch-processing",
+            "systems, and driving root cause analysis with Datadog, Elasticsearch/ELK Stack, AppDynamics & SolarWinds.",
+        ],
     ],
     "about_status_prefix": "Right now:",
-    "about_status_highlight_1": "building microservices",
-    "about_status_mid": "and exploring",
-    "about_status_highlight_2": "Spring AI & RAG",
-    "about_status_suffix": "for enterprise Java.",
+    "about_status_highlight_1": "Spring AI, RAG & GenAI",
+    "about_status_mid": "— building intelligent backend platforms that leverage",
+    "about_status_highlight_2": "LLMs",
+    "about_status_suffix": "inside enterprise Java ecosystems.",
     "links": [
         {
             "filename": "link-linkedin.svg",
@@ -530,21 +538,27 @@ def render_about() -> str:
     p = PROFILE
     headline = esc(p["about_headline"])
     lines_svg = []
-    for i, line in enumerate(p["about_lines"]):
-        y = 114 + i * 22
-        lines_svg.append(
-            f'    <text x="44" y="{y}" font-family="{FONT_SANS}" font-size="14" fill="#cbd5e1">{esc(line)}</text>'
-        )
+    y = 109
+    for pi, para in enumerate(p["about_paragraphs"]):
+        for line in para:
+            lines_svg.append(
+                f'    <text x="44" y="{y}" font-family="{FONT_SANS}" font-size="13.4" fill="#cbd5e1">{esc(line)}</text>'
+            )
+            y += 20
+        if pi < len(p["about_paragraphs"]) - 1:
+            y += 10
+    status_y = y + 12
+    height = status_y + 26
     lines_block = "\n".join(lines_svg)
 
-    return f"""<svg xmlns="http://www.w3.org/2000/svg" width="900" height="218" viewBox="0 0 900 218" fill="none" role="img" aria-label="About {esc(p['first_name'])}">
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" width="900" height="{height}" viewBox="0 0 900 {height}" fill="none" role="img" aria-label="About {esc(p['first_name'])}">
   <defs>
-    <linearGradient id="abg" x1="0" y1="0" x2="900" y2="218" gradientUnits="userSpaceOnUse">
+    <linearGradient id="abg" x1="0" y1="0" x2="900" y2="{height}" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#0b1025"/>
       <stop offset="55%" stop-color="#0d112a"/>
       <stop offset="100%" stop-color="#171133"/>
     </linearGradient>
-    <linearGradient id="aborder" x1="0" y1="0" x2="900" y2="218" gradientUnits="userSpaceOnUse">
+    <linearGradient id="aborder" x1="0" y1="0" x2="900" y2="{height}" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#334155" stop-opacity="0.7"/>
       <stop offset="65%" stop-color="#4338ca" stop-opacity="0.45"/>
       <stop offset="100%" stop-color="#0ea5e9" stop-opacity="0.5"/>
@@ -558,30 +572,30 @@ def render_about() -> str:
       <stop offset="100%" stop-color="#1d4ed8" stop-opacity="0"/>
     </radialGradient>
     <clipPath id="aclip">
-      <rect x="1" y="1" width="898" height="216" rx="16"/>
+      <rect x="1" y="1" width="898" height="{height - 2}" rx="16"/>
     </clipPath>
   </defs>
 
   <g clip-path="url(#aclip)">
-    <rect width="900" height="218" fill="url(#abg)"/>
-    <rect width="900" height="218" fill="url(#aglow1)"/>
-    <rect width="900" height="218" fill="url(#aglow2)"/>
+    <rect width="900" height="{height}" fill="url(#abg)"/>
+    <rect width="900" height="{height}" fill="url(#aglow1)"/>
+    <rect width="900" height="{height}" fill="url(#aglow2)"/>
 
-    <text x="44" y="38" font-family="{FONT_MONO}" font-size="12" fill="#94a3b8" letter-spacing="0.4">~/about</text>
-    <text x="44" y="72" font-family="{FONT_SANS}" font-size="25" font-weight="800" fill="#f8fafc" letter-spacing="-0.4">{headline}</text>
-    <rect x="44" y="84" width="76" height="3" rx="1.5" fill="#d4ff3b"/>
+    <text x="44" y="36" font-family="{FONT_MONO}" font-size="12" fill="#94a3b8" letter-spacing="0.4">~/about</text>
+    <text x="44" y="68" font-family="{FONT_SANS}" font-size="21.5" font-weight="800" fill="#f8fafc" letter-spacing="-0.4">{headline}</text>
+    <rect x="44" y="80" width="76" height="3" rx="1.5" fill="#d4ff3b"/>
 
 {lines_block}
 
-    <circle cx="49" cy="184" r="4" fill="#34d399">
+    <circle cx="49" cy="{status_y - 4}" r="4" fill="#34d399">
       <animate attributeName="opacity" values="1;0.35;1" dur="2.4s" repeatCount="indefinite"/>
     </circle>
-    <text x="61" y="188" font-family="{FONT_SANS}" font-size="13.5" fill="#94a3b8">
+    <text x="61" y="{status_y}" font-family="{FONT_SANS}" font-size="13" fill="#94a3b8">
       <tspan>{esc(p["about_status_prefix"])} </tspan><tspan fill="#f8fafc" font-weight="700">{esc(p["about_status_highlight_1"])}</tspan><tspan> {esc(p["about_status_mid"])} </tspan><tspan fill="#f8fafc" font-weight="700">{esc(p["about_status_highlight_2"])}</tspan><tspan> {esc(p["about_status_suffix"])}</tspan>
     </text>
   </g>
 
-  <rect x="1" y="1" width="898" height="216" rx="16" stroke="url(#aborder)" stroke-width="1.3"/>
+  <rect x="1" y="1" width="898" height="{height - 2}" rx="16" stroke="url(#aborder)" stroke-width="1.3"/>
 </svg>
 """
 
