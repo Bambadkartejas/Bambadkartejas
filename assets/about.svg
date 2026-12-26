@@ -32,8 +32,8 @@
     <text x="44" y="68" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="21.5" font-weight="800" fill="#f8fafc" letter-spacing="-0.4">Turning complex business challenges into scalable full-stack solutions</text>
     <rect x="44" y="80" width="76" height="3" rx="1.5" fill="#d4ff3b"/>
 
-    <text x="44" y="109" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="13.4" fill="#cbd5e1">I&#x27;m a Full Stack Developer &amp; Senior Engineer with 5+ years of experience combined across Nagarro and</text>
-    <text x="44" y="129" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="13.4" fill="#cbd5e1">Tata Consultancy Services (TCS), designing, developing, and maintaining scalable enterprise applications.</text>
+    <text x="44" y="109" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="13.4" fill="#cbd5e1">I&#x27;m a Full Stack Developer &amp; Senior Engineer at Nagarro with 5+ years of total experience — previously at</text>
+    <text x="44" y="129" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="13.4" fill="#cbd5e1">Tata Consultancy Services (TCS) — designing, developing, and maintaining scalable enterprise applications.</text>
     <text x="44" y="149" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="13.4" fill="#cbd5e1">My focus is on building systems that are secure, observable, and built to scale — from Java 17 &amp; Spring Boot</text>
     <text x="44" y="169" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="13.4" fill="#cbd5e1">microservices to Angular 11 frontend workflows.</text>
     <text x="44" y="199" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="13.4" fill="#cbd5e1">I work across the full application lifecycle: building RESTful &amp; SOAP APIs, migrating legacy monoliths to</text>
@@ -44,7 +44,7 @@
       <animate attributeName="opacity" values="1;0.35;1" dur="2.4s" repeatCount="indefinite"/>
     </circle>
     <text x="61" y="271" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="13" fill="#94a3b8">
-      <tspan>Right now: </tspan><tspan fill="#f8fafc" font-weight="700">Spring AI, RAG &amp; GenAI</tspan><tspan> — building intelligent backend platforms that leverage </tspan><tspan fill="#f8fafc" font-weight="700">LLMs</tspan><tspan> inside enterprise Java ecosystems.</tspan>
+      <tspan>Right now: </tspan><tspan fill="#f8fafc" font-weight="700">Spring AI, RAG &amp; GenAI</tspan><tspan> — building intelligent </tspan><tspan fill="#f8fafc" font-weight="700">LLM</tspan><tspan> platforms for enterprise Java.</tspan>
     </text>
   </g>
 

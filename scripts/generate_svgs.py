@@ -39,8 +39,8 @@ PROFILE = {
     "about_headline": "Turning complex business challenges into scalable full-stack solutions",
     "about_paragraphs": [
         [
-            "I'm a Full Stack Developer & Senior Engineer with 5+ years of experience combined across Nagarro and",
-            "Tata Consultancy Services (TCS), designing, developing, and maintaining scalable enterprise applications.",
+            "I'm a Full Stack Developer & Senior Engineer at Nagarro with 5+ years of total experience — previously at",
+            "Tata Consultancy Services (TCS) — designing, developing, and maintaining scalable enterprise applications.",
             "My focus is on building systems that are secure, observable, and built to scale — from Java 17 & Spring Boot",
             "microservices to Angular 11 frontend workflows.",
         ],
@@ -52,9 +52,9 @@ PROFILE = {
     ],
     "about_status_prefix": "Right now:",
     "about_status_highlight_1": "Spring AI, RAG & GenAI",
-    "about_status_mid": "— building intelligent backend platforms that leverage",
-    "about_status_highlight_2": "LLMs",
-    "about_status_suffix": "inside enterprise Java ecosystems.",
+    "about_status_mid": "— building intelligent",
+    "about_status_highlight_2": "LLM",
+    "about_status_suffix": "platforms for enterprise Java.",
     "links": [
         {
             "filename": "link-linkedin.svg",
