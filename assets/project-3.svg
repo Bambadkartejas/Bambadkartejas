@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="442" height="136" viewBox="0 0 442 136" fill="none" role="img" aria-label="Vulnerability Dashboard">
+  <defs>
+    <linearGradient id="pbg" x1="0" y1="0" x2="442" y2="136" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0a1024"/>
+      <stop offset="100%" stop-color="#111633"/>
+    </linearGradient>
+    <radialGradient id="pg1" cx="92%" cy="18%" r="55%">
+      <stop offset="0%" stop-color="#f97316" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#f97316" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="pg2" cx="12%" cy="95%" r="50%">
+      <stop offset="0%" stop-color="#ec4899" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#ec4899" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="pclip">
+      <rect x="1" y="1" width="440" height="134" rx="14"/>
+    </clipPath>
+  </defs>
+  <g clip-path="url(#pclip)">
+    <rect width="442" height="136" fill="url(#pbg)"/>
+    <rect width="442" height="136" fill="url(#pg1)"/>
+    <rect width="442" height="136" fill="url(#pg2)"/>
+    <circle cx="386" cy="24" r="56" fill="#ffffff" fill-opacity="0.025"/>
+
+    <text x="26" y="38" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="19" font-weight="800" fill="#f8fafc" letter-spacing="-0.3">Vulnerability Dashboard</text>
+    <text x="26" y="64" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="13" fill="#cbd5e1">Security monitoring dashboard consolidating</text>
+    <text x="26" y="83" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="13" fill="#cbd5e1">vulnerability data for proactive risk &amp; compliance.</text>
+
+    <line x1="26" y1="100" x2="416" y2="100" stroke="#334155" stroke-opacity="0.5" stroke-width="1"/>
+    <circle cx="31" cy="117" r="4.2" fill="#ef4444"/>
+    <text x="42" y="121" font-family="'JetBrains Mono', 'Cascadia Code', Consolas, 'Liberation Mono', Menlo, monospace" font-size="11.5" fill="#94a3b8">Java · REST</text>
+    <text x="416" y="121" text-anchor="end" font-family="'JetBrains Mono', 'Cascadia Code', Consolas, 'Liberation Mono', Menlo, monospace" font-size="11.5" font-weight="700" fill="#d4ff3b">live demo -&gt;</text>
+  </g>
+  <rect x="1" y="1" width="440" height="134" rx="14" stroke="#28335c" stroke-width="1.3"/>
+</svg>

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="44" viewBox="0 0 900 44" fill="none" role="img" aria-label="Featured work section header">
+  <defs>
+    <linearGradient id="fhbg" x1="0" y1="0" x2="900" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0c122b"/>
+      <stop offset="100%" stop-color="#0f1126"/>
+    </linearGradient>
+  </defs>
+  <rect x="1" y="1" width="898" height="42" rx="12" fill="url(#fhbg)" stroke="#263056" stroke-width="1.2"/>
+  <rect x="2" y="40" width="440" height="2.5" rx="1.2" fill="#d4ff3b" fill-opacity="0.8"/>
+  <text x="26" y="27" font-family="'JetBrains Mono', 'Cascadia Code', Consolas, 'Liberation Mono', Menlo, monospace" font-size="12.5" font-weight="600" fill="#cbd5e1">~/featured-work</text>
+  <text x="874" y="27" text-anchor="end" font-family="'JetBrains Mono', 'Cascadia Code', Consolas, 'Liberation Mono', Menlo, monospace" font-size="11.5" fill="#94a3b8">things I've built and shipped</text>
+</svg>

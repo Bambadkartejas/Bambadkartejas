@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="118" viewBox="0 0 900 118" fill="none" role="img" aria-label="Tools and technologies">
+  <defs>
+    <linearGradient id="tbg" x1="0" y1="0" x2="900" y2="118" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0b1025"/>
+      <stop offset="50%" stop-color="#0e122b"/>
+      <stop offset="100%" stop-color="#0b132b"/>
+    </linearGradient>
+    <radialGradient id="tglow" cx="50%" cy="60%" r="55%">
+      <stop offset="0%" stop-color="#3b82f6" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#3b82f6" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect x="1" y="1" width="898" height="116" rx="16" fill="url(#tbg)" stroke="#263056" stroke-width="1.3"/>
+  <rect x="1" y="1" width="898" height="116" rx="16" fill="url(#tglow)"/>
+  <text x="32" y="30" font-family="'JetBrains Mono', 'Cascadia Code', Consolas, 'Liberation Mono', Menlo, monospace" font-size="12" fill="#94a3b8">~/tools</text>
+  <text x="868" y="30" text-anchor="end" font-family="'JetBrains Mono', 'Cascadia Code', Consolas, 'Liberation Mono', Menlo, monospace" font-size="11.5" fill="#94a3b8">what I build with</text>
+    <g transform="translate(54.0,50)">
+      <title>Java</title>
+      <rect width="48" height="48" rx="11" fill="#1f1308" stroke="#f89820" stroke-opacity="0.38" stroke-width="1.2"/>
+      <path d="M18 31c4 2 10 2 13 0M17 26c5 2 11 2 14-1M24 14c1 3-3 4-1 7M28 13c1 2-2 3-1 6" stroke="#f89820" stroke-width="2" stroke-linecap="round" fill="none"/><path d="M15 34c5 2.4 13 2.4 18 0" stroke="#5382a1" stroke-width="2" stroke-linecap="round" fill="none"/>
+    </g>
+    <g transform="translate(116.0,50)">
+      <title>Spring Boot</title>
+      <rect width="48" height="48" rx="11" fill="#0f1e0e" stroke="#6db33f" stroke-opacity="0.38" stroke-width="1.2"/>
+      <path d="M24 12 L34 18 V30 L24 36 L14 30 V18 Z" stroke="#6db33f" stroke-width="2" fill="#6db33f" fill-opacity="0.18"/><circle cx="24" cy="24" r="4.5" stroke="#6db33f" stroke-width="2" fill="none"/><line x1="24" y1="17" x2="24" y2="21.5" stroke="#6db33f" stroke-width="2.2" stroke-linecap="round"/>
+    </g>
+    <g transform="translate(178.0,50)">
+      <title>Angular</title>
+      <rect width="48" height="48" rx="11" fill="#240a11" stroke="#dd0031" stroke-opacity="0.38" stroke-width="1.2"/>
+      <path d="M24 11 L35 15 L33.2 29.5 L24 35 L14.8 29.5 L13 15 Z" fill="#dd0031" fill-opacity="0.24" stroke="#ff4567" stroke-width="1.8"/><path d="M24 16 L18.5 28.5 M24 16 L29.5 28.5 M20.5 25 H27.5" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/>
+    </g>
+    <g transform="translate(240.0,50)">
+      <title>TypeScript</title>
+      <rect width="48" height="48" rx="11" fill="#0b1a2e" stroke="#3178c6" stroke-opacity="0.38" stroke-width="1.2"/>
+      <rect x="10" y="10" width="28" height="28" rx="5" fill="#3178c6"/><text x="34" y="33" text-anchor="end" font-family="Arial, sans-serif" font-size="15" font-weight="800" fill="#ffffff">TS</text>
+    </g>
+    <g transform="translate(302.0,50)">
+      <title>JavaScript</title>
+      <rect width="48" height="48" rx="11" fill="#242006" stroke="#f7df1e" stroke-opacity="0.38" stroke-width="1.2"/>
+      <rect x="10" y="10" width="28" height="28" rx="5" fill="#f7df1e"/><text x="34" y="33" text-anchor="end" font-family="Arial, sans-serif" font-size="15" font-weight="800" fill="#111827">JS</text>
+    </g>
+    <g transform="translate(364.0,50)">
+      <title>Docker</title>
+      <rect width="48" height="48" rx="11" fill="#0a1c2e" stroke="#2496ed" stroke-opacity="0.38" stroke-width="1.2"/>
+      <g fill="#38bdf8"><rect x="15" y="21" width="4" height="3.5" rx="0.6"/><rect x="20" y="21" width="4" height="3.5" rx="0.6"/><rect x="25" y="21" width="4" height="3.5" rx="0.6"/><rect x="20" y="16.5" width="4" height="3.5" rx="0.6"/><rect x="25" y="16.5" width="4" height="3.5" rx="0.6"/><path d="M12 26 H34 C33 32 28 35 21 35 C15 35 12 31.5 12 26 Z"/></g>
+    </g>
+    <g transform="translate(426.0,50)">
+      <title>Kubernetes</title>
+      <rect width="48" height="48" rx="11" fill="#0c1732" stroke="#326ce5" stroke-opacity="0.38" stroke-width="1.2"/>
+      <path d="M24 11 L35 16.5 L37.2 28 L29.5 36.2 H18.5 L10.8 28 L13 16.5 Z" fill="#326ce5" fill-opacity="0.28" stroke="#60a5fa" stroke-width="1.7"/><circle cx="24" cy="24.5" r="5" stroke="#ffffff" stroke-width="1.6" fill="none"/><path d="M24 15.5 V20 M24 29 V33.5 M16.5 20.5 L20 22.8 M28 26.2 L31.5 28.5 M31.5 20.5 L28 22.8 M20 26.2 L16.5 28.5" stroke="#ffffff" stroke-width="1.4" stroke-linecap="round"/>
+    </g>
+    <g transform="translate(488.0,50)">
+      <title>Oracle SQL</title>
+      <rect width="48" height="48" rx="11" fill="#230c10" stroke="#ef4444" stroke-opacity="0.38" stroke-width="1.2"/>
+      <ellipse cx="24" cy="17" rx="10" ry="4" stroke="#f87171" stroke-width="1.8" fill="#ef4444" fill-opacity="0.2"/><path d="M14 17 V31 C14 33.2 18.5 35 24 35 C29.5 35 34 33.2 34 31 V17" stroke="#f87171" stroke-width="1.8" fill="none"/><path d="M14 24 C14 26.2 18.5 28 24 28 C29.5 28 34 26.2 34 24" stroke="#f87171" stroke-width="1.6" fill="none"/>
+    </g>
+    <g transform="translate(550.0,50)">
+      <title>Elasticsearch / ELK</title>
+      <rect width="48" height="48" rx="11" fill="#071f20" stroke="#00bfb3" stroke-opacity="0.38" stroke-width="1.2"/>
+      <path d="M15 20 C16 14 23 12 31 14 C33 15 33 20 29 20 H15 Z" fill="#facc15"/><rect x="13" y="22.5" width="21" height="4" rx="2" fill="#00bfb3"/><path d="M15 29 H29 C33 29 33 34 30 35 C22 37 16 34 15 29 Z" fill="#38bdf8"/>
+    </g>
+    <g transform="translate(612.0,50)">
+      <title>Datadog</title>
+      <rect width="48" height="48" rx="11" fill="#1a0f2e" stroke="#a855f7" stroke-opacity="0.38" stroke-width="1.2"/>
+      <path d="M15 16 H33 V32 H15 Z" rx="4" stroke="#c084fc" stroke-width="1.8" fill="#632ca6" fill-opacity="0.35"/><path d="M19 27 L23 22 L26 25 L30 19" stroke="#e9d5ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="30" cy="19" r="2" fill="#d4ff3b"/>
+    </g>
+    <g transform="translate(674.0,50)">
+      <title>Jenkins</title>
+      <rect width="48" height="48" rx="11" fill="#251018" stroke="#f43f5e" stroke-opacity="0.38" stroke-width="1.2"/>
+      <circle cx="24" cy="21" r="7" fill="#fde68a" fill-opacity="0.85" stroke="#f87171" stroke-width="1.5"/><path d="M18 16 C20 12 28 12 30 16" fill="#334155"/><path d="M16 35 C17 29 31 29 32 35" fill="#d24939" fill-opacity="0.85"/><path d="M21 29 L24 31 L27 29" stroke="#ffffff" stroke-width="1.5" fill="none"/>
+    </g>
+    <g transform="translate(736.0,50)">
+      <title>Linux / Shell</title>
+      <rect width="48" height="48" rx="11" fill="#101f0c" stroke="#89e051" stroke-opacity="0.38" stroke-width="1.2"/>
+      <rect x="11" y="13" width="26" height="22" rx="4" stroke="#89e051" stroke-width="1.8" fill="#89e051" fill-opacity="0.14"/><path d="M16.5 20.5 L21.5 24 L16.5 27.5" stroke="#d4ff3b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/><line x1="23.5" y1="27.5" x2="31" y2="27.5" stroke="#89e051" stroke-width="2" stroke-linecap="round"/>
+    </g>
+    <g transform="translate(798.0,50)">
+      <title>Git</title>
+      <rect width="48" height="48" rx="11" fill="#24110b" stroke="#f05032" stroke-opacity="0.38" stroke-width="1.2"/>
+      <g transform="translate(24,24) rotate(45)"><rect x="-10" y="-10" width="20" height="20" rx="3.5" fill="#f05032" fill-opacity="0.24" stroke="#f05032" stroke-width="1.8"/></g><circle cx="24" cy="18" r="2.2" fill="#f8fafc"/><circle cx="24" cy="29.5" r="2.2" fill="#f8fafc"/><circle cx="29.5" cy="24" r="2.2" fill="#f8fafc"/><path d="M24 18 V29.5 M24 20 L29.5 24" stroke="#f8fafc" stroke-width="1.7"/>
+    </g>
+</svg>
