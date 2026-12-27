@@ -7,17 +7,21 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.Deque;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Random;
+import java.util.Set;
 
 /**
  * Generate custom dark-theme SVG profile assets for Bambadkartejas's GitHub README.
@@ -187,9 +191,11 @@ public class GenerateSvgs {
 
     record RepoData(String name, boolean fork, int stars, int forks, Map<String, Long> languages) {}
 
-    record DayData(String date, int count, int level) {}
+    record DayData(String date, int count, int level, int weekday) {}
 
-    record LangShare(String name, long bytes, double pct) {}
+    record WeekData(List<DayData> days) {}
+
+    record LangShare(String name, long bytes, double pct, String color) {}
 
     record Stats(
             int totalContributions,
@@ -198,6 +204,7 @@ public class GenerateSvgs {
             int stars,
             int forks,
             int publicRepos,
+            List<WeekData> weeks,
             List<DayData> days,
             List<LangShare> languages,
             String scopeLabel
@@ -332,10 +339,13 @@ public class GenerateSvgs {
     private static Stats fetchViaGraphql(String username, String token)
             throws IOException, InterruptedException {
         String query = """
-                query($login: String!) {
+                query($login: String!, $after: String) {
                   user(login: $login) {
-                    repositories(first: 100, ownerAffiliations: OWNER, privacy: PUBLIC) {
+                    name
+                    login
+                    repositories(ownerAffiliations: OWNER, isFork: false, privacy: PUBLIC, first: 100, after: $after) {
                       totalCount
+                      pageInfo { hasNextPage endCursor }
                       nodes {
                         name
                         isFork
@@ -344,7 +354,7 @@ public class GenerateSvgs {
                         languages(first: 10, orderBy: {field: SIZE, direction: DESC}) {
                           edges {
                             size
-                            node { name }
+                            node { name color }
                           }
                         }
                       }
@@ -361,6 +371,7 @@ public class GenerateSvgs {
                             date
                             contributionCount
                             contributionLevel
+                            weekday
                           }
                         }
                       }
@@ -368,44 +379,73 @@ public class GenerateSvgs {
                   }
                 }
                 """;
-        String payload = "{\"query\":" + jsonString(query)
-                + ",\"variables\":{\"login\":" + jsonString(username) + "}}";
-
-        Map<String, Object> res = (Map<String, Object>) httpJson(
-                "https://api.github.com/graphql", token, payload);
-        Map<String, Object> data = (Map<String, Object>) res.get("data");
-        if (data == null || data.get("user") == null) {
-            throw new IOException("GraphQL response missing data.user");
-        }
-        Map<String, Object> user = (Map<String, Object>) data.get("user");
-        Map<String, Object> reposObj = (Map<String, Object>) user.get("repositories");
-        List<Object> repoNodes = (List<Object>) reposObj.get("nodes");
 
         List<RepoData> repos = new ArrayList<>();
+        Map<String, String> langColors = new HashMap<>(LANG_COLORS);
         int stars = 0;
         int forks = 0;
-        for (Object item : repoNodes) {
-            Map<String, Object> n = (Map<String, Object>) item;
-            Map<String, Long> langs = new LinkedHashMap<>();
-            Map<String, Object> langObj = (Map<String, Object>) n.get("languages");
-            if (langObj != null && langObj.get("edges") instanceof List<?> edges) {
-                for (Object edgeObj : edges) {
-                    Map<String, Object> edge = (Map<String, Object>) edgeObj;
-                    Map<String, Object> node = (Map<String, Object>) edge.get("node");
-                    langs.put(String.valueOf(node.get("name")), asLong(edge.get("size")));
-                }
+        int publicRepos = 0;
+        Map<String, Object> cc = null;
+        String after = null;
+
+        while (true) {
+            String afterJson = after == null ? "null" : jsonString(after);
+            String payload = "{\"query\":" + jsonString(query)
+                    + ",\"variables\":{\"login\":" + jsonString(username)
+                    + ",\"after\":" + afterJson + "}}";
+
+            Map<String, Object> res = (Map<String, Object>) httpJson(
+                    "https://api.github.com/graphql", token, payload);
+            if (res.get("errors") != null) {
+                throw new IOException("GraphQL API error: " + res.get("errors"));
             }
-            int s = asInt(n.get("stargazerCount"));
-            int f = asInt(n.get("forkCount"));
-            stars += s;
-            forks += f;
-            repos.add(new RepoData(
-                    String.valueOf(n.get("name")),
-                    asBoolean(n.get("isFork")),
-                    s,
-                    f,
-                    langs
-            ));
+            Map<String, Object> data = (Map<String, Object>) res.get("data");
+            if (data == null || data.get("user") == null) {
+                throw new IOException("GraphQL response missing data.user");
+            }
+            Map<String, Object> user = (Map<String, Object>) data.get("user");
+            Map<String, Object> reposObj = (Map<String, Object>) user.get("repositories");
+            publicRepos = asInt(reposObj.get("totalCount"));
+            List<Object> repoNodes = (List<Object>) reposObj.get("nodes");
+
+            for (Object item : repoNodes) {
+                Map<String, Object> n = (Map<String, Object>) item;
+                Map<String, Long> langs = new LinkedHashMap<>();
+                Map<String, Object> langObj = (Map<String, Object>) n.get("languages");
+                if (langObj != null && langObj.get("edges") instanceof List<?> edges) {
+                    for (Object edgeObj : edges) {
+                        Map<String, Object> edge = (Map<String, Object>) edgeObj;
+                        Map<String, Object> node = (Map<String, Object>) edge.get("node");
+                        String lname = String.valueOf(node.get("name"));
+                        Object lcol = node.get("color");
+                        if (lcol instanceof String cs && !cs.isBlank()) {
+                            langColors.put(lname, cs);
+                        }
+                        langs.put(lname, asLong(edge.get("size")));
+                    }
+                }
+                int s = asInt(n.get("stargazerCount"));
+                int f = asInt(n.get("forkCount"));
+                stars += s;
+                forks += f;
+                repos.add(new RepoData(
+                        String.valueOf(n.get("name")),
+                        asBoolean(n.get("isFork")),
+                        s,
+                        f,
+                        langs
+                ));
+            }
+
+            if (cc == null) {
+                cc = (Map<String, Object>) user.get("contributionsCollection");
+            }
+            Map<String, Object> pageInfo = (Map<String, Object>) reposObj.get("pageInfo");
+            boolean hasNext = pageInfo != null && asBoolean(pageInfo.get("hasNextPage"));
+            if (!hasNext) {
+                break;
+            }
+            after = String.valueOf(pageInfo.get("endCursor"));
         }
 
         Map<String, Integer> levelMap = Map.of(
@@ -416,30 +456,32 @@ public class GenerateSvgs {
                 "FOURTH_QUARTILE", 4
         );
 
-        Map<String, Object> cc = (Map<String, Object>) user.get("contributionsCollection");
         Map<String, Object> cal = (Map<String, Object>) cc.get("contributionCalendar");
+        List<WeekData> weeks = new ArrayList<>();
         List<DayData> days = new ArrayList<>();
         for (Object wObj : (List<Object>) cal.get("weeks")) {
             Map<String, Object> w = (Map<String, Object>) wObj;
+            List<DayData> weekDays = new ArrayList<>();
             for (Object dObj : (List<Object>) w.get("contributionDays")) {
                 Map<String, Object> d = (Map<String, Object>) dObj;
+                String dateStr = String.valueOf(d.get("date"));
+                int cnt = asInt(d.get("contributionCount"));
                 String levelStr = String.valueOf(d.get("contributionLevel"));
-                days.add(new DayData(
-                        String.valueOf(d.get("date")),
-                        asInt(d.get("contributionCount")),
-                        levelMap.getOrDefault(levelStr, 0)
-                ));
+                int wd = d.containsKey("weekday") ? asInt(d.get("weekday")) : weekdayOf(dateStr);
+                DayData dd = new DayData(dateStr, cnt, levelMap.getOrDefault(levelStr, levelForCount(cnt)), wd);
+                weekDays.add(dd);
+                days.add(dd);
             }
+            weeks.add(new WeekData(weekDays));
         }
 
         int totalContribs = asInt(cal.get("totalContributions"));
         int commits = asInt(cc.get("totalCommitContributions"))
                 + asInt(cc.get("restrictedContributionsCount"));
         int prs = asInt(cc.get("totalPullRequestContributions"));
-        int publicRepos = asInt(reposObj.get("totalCount"));
 
         return new Stats(totalContribs, commits, prs, stars, forks, publicRepos,
-                days, aggregateLanguages(repos), "all");
+                weeks, days, aggregateLanguages(repos, langColors), "all");
     }
 
     @SuppressWarnings("unchecked")
@@ -491,7 +533,7 @@ public class GenerateSvgs {
 
         int publicRepos = user.containsKey("public_repos") ? asInt(user.get("public_repos")) : repos.size();
         return new Stats(totalContribs, totalContribs, prs, stars, forks, publicRepos,
-                days, aggregateLanguages(repos), "public");
+                groupIntoWeeks(days), days, aggregateLanguages(repos, LANG_COLORS), "public");
     }
 
     @SuppressWarnings("unchecked")
@@ -529,7 +571,39 @@ public class GenerateSvgs {
         int totalContribs = extractLastYearTotal(contribJson, days);
         int prs = contribJson.containsKey("pull_requests") ? asInt(contribJson.get("pull_requests")) : 0;
         return new Stats(totalContribs, totalContribs, prs, stars, forks, repos.size(),
-                days, aggregateLanguages(repos), "public");
+                groupIntoWeeks(days), days, aggregateLanguages(repos, LANG_COLORS), "public");
+    }
+
+    private static int levelForCount(int cnt) {
+        return cnt == 0 ? 0 : cnt < 3 ? 1 : cnt < 6 ? 2 : cnt < 10 ? 3 : 4;
+    }
+
+    private static int weekdayOf(String dateStr) {
+        if (dateStr == null || dateStr.isBlank()) {
+            return 0;
+        }
+        try {
+            // GitHub GraphQL weekday convention: Sunday = 0 .. Saturday = 6
+            return LocalDate.parse(dateStr).getDayOfWeek().getValue() % 7;
+        } catch (Exception ignored) {
+            return 0;
+        }
+    }
+
+    private static List<WeekData> groupIntoWeeks(List<DayData> days) {
+        List<WeekData> weeks = new ArrayList<>();
+        List<DayData> curr = new ArrayList<>();
+        for (DayData d : days) {
+            if (!curr.isEmpty() && d.weekday() == 0) {
+                weeks.add(new WeekData(curr));
+                curr = new ArrayList<>();
+            }
+            curr.add(d);
+        }
+        if (!curr.isEmpty()) {
+            weeks.add(new WeekData(curr));
+        }
+        return weeks;
     }
 
     @SuppressWarnings("unchecked")
@@ -538,11 +612,11 @@ public class GenerateSvgs {
         if (contribJson.get("contributions") instanceof List<?> list) {
             for (Object item : list) {
                 Map<String, Object> d = (Map<String, Object>) item;
-                days.add(new DayData(
-                        String.valueOf(d.getOrDefault("date", "")),
-                        asInt(d.get("count")),
-                        asInt(d.get("level"))
-                ));
+                String dateStr = String.valueOf(d.getOrDefault("date", ""));
+                int cnt = asInt(d.get("count"));
+                int lvl = d.containsKey("level") ? asInt(d.get("level")) : levelForCount(cnt);
+                int wd = d.containsKey("weekday") ? asInt(d.get("weekday")) : weekdayOf(dateStr);
+                days.add(new DayData(dateStr, cnt, lvl, wd));
             }
         }
         return days;
@@ -576,7 +650,7 @@ public class GenerateSvgs {
         return best;
     }
 
-    private static List<LangShare> aggregateLanguages(List<RepoData> repos) {
+    private static List<LangShare> aggregateLanguages(List<RepoData> repos, Map<String, String> colorMap) {
         Map<String, Long> totals = new HashMap<>();
         for (RepoData repo : repos) {
             if (repo.fork()) {
@@ -592,7 +666,11 @@ public class GenerateSvgs {
         }
         return totals.entrySet().stream()
                 .sorted(Map.Entry.<String, Long>comparingByValue(Comparator.reverseOrder()))
-                .map(e -> new LangShare(e.getKey(), e.getValue(), (e.getValue() * 100.0) / grand))
+                .map(e -> new LangShare(
+                        e.getKey(),
+                        e.getValue(),
+                        (e.getValue() * 100.0) / grand,
+                        colorMap.getOrDefault(e.getKey(), "#8b949e")))
                 .toList();
     }
 
@@ -1118,337 +1196,600 @@ public class GenerateSvgs {
                 """, FONT_MONO, FONT_MONO, icons);
     }
 
+    // -----------------------------------------------------------------------
+    // 3D City (year-in-code.svg) — ported from Yadavbalbir/Yadavbalbir/scripts/city.py
+    // -----------------------------------------------------------------------
+
+    private static final String CITY_FONT = "Segoe UI,Helvetica,Arial,sans-serif";
+    private static final String CITY_MONO = "ui-monospace,SFMono-Regular,Menlo,Consolas,monospace";
+    private static final String CITY_ACCENT = "#d7ff3c";
+
+    private static String cityCountup(double x, double y, int value, double begin,
+                                      int size, String fill, String anchor, int weight, String suffix) {
+        int steps = Math.max(2, Math.min(16, value + 1));
+        StringBuilder out = new StringBuilder();
+        for (int k = 0; k < steps; k++) {
+            double frac = 1.0 - Math.pow(1.0 - (k / (double) (steps - 1)), 3.0);
+            int v = (int) Math.round(value * frac);
+            double t = begin + k * 0.07;
+            String nxt = k < steps - 1
+                    ? fmt("<set attributeName=\"opacity\" to=\"0\" begin=\"%.2fs\"/>", t + 0.07)
+                    : "";
+            out.append(fmt(
+                    "<text x=\"%s\" y=\"%s\" font-family=\"%s\" font-size=\"%d\" font-weight=\"%d\" fill=\"%s\" text-anchor=\"%s\" opacity=\"0\">%,d%s"
+                            + "<set attributeName=\"opacity\" to=\"1\" begin=\"%.2fs\"/>%s</text>",
+                    fmtCoord(x), fmtCoord(y), CITY_FONT, size, weight, fill, anchor, v, esc(suffix), t, nxt));
+        }
+        return out.toString();
+    }
+
+    private static String cityAppear(String inner, double begin, double dy) {
+        return fmt("<g opacity=\"0\"><animate attributeName=\"opacity\" from=\"0\" to=\"1\" begin=\"%.2fs\" dur=\".5s\" fill=\"freeze\"/>"
+                        + "<animateTransform attributeName=\"transform\" type=\"translate\" from=\"0 %s\" to=\"0 0\" begin=\"%.2fs\" dur=\".5s\" fill=\"freeze\"/>%s</g>",
+                begin, fmtCoord(dy), begin, inner);
+    }
+
+    private static String fmtCoord(double v) {
+        return v == Math.rint(v) ? String.valueOf((long) v) : fmt("%.1f", v);
+    }
+
+    private static double[] isoProj(double ox, double oy, double wx, double wy, double dx, double dy,
+                                    double c, double r, double h) {
+        return new double[]{ox + c * wx + r * dx, oy + c * wy + r * dy - h};
+    }
+
+    private static String roundPts(double[]... ps) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < ps.length; i++) {
+            if (i > 0) sb.append(' ');
+            sb.append(Math.round(ps[i][0])).append(',').append(Math.round(ps[i][1]));
+        }
+        return sb.toString();
+    }
+
+    private static String[] cityFaces(double ox, double oy, double wx, double wy, double dx, double dy,
+                                      int c, int r, double hh) {
+        double[] a = isoProj(ox, oy, wx, wy, dx, dy, c, r, hh);
+        double[] b = isoProj(ox, oy, wx, wy, dx, dy, c + 1, r, hh);
+        double[] cc = isoProj(ox, oy, wx, wy, dx, dy, c + 1, r + 1, hh);
+        double[] d = isoProj(ox, oy, wx, wy, dx, dy, c, r + 1, hh);
+        double[] b0 = isoProj(ox, oy, wx, wy, dx, dy, c + 1, r, 0.0);
+        double[] c0 = isoProj(ox, oy, wx, wy, dx, dy, c + 1, r + 1, 0.0);
+        double[] d0 = isoProj(ox, oy, wx, wy, dx, dy, c, r + 1, 0.0);
+        return new String[]{
+                roundPts(a, b, cc, d),
+                roundPts(b, cc, c0, b0),
+                roundPts(d, cc, c0, d0)
+        };
+    }
+
+    record CityCell(int c, int r, int cnt, String date) {}
+
     static String renderYearInCode(Stats stats) {
-        List<DayData> days = stats.days();
-        int bestStreak = computeBestStreak(days);
-        long activeDays = days.stream().filter(d -> d.count() > 0).count();
+        int W = 1200;
+        int H = 720;
+        List<WeekData> weeks = stats.weeks();
+        if (weeks.size() > 53) {
+            weeks = weeks.subList(weeks.size() - 53, weeks.size());
+        }
+        int n = Math.max(weeks.size(), 1);
+        double wx = 11.2, wy = 6.5, dx = -11.2, dy = 6.5;
+        double ox = 236.0, oy = 238.0, HMAX = 118.0;
+
+        List<CityCell> cells = new ArrayList<>();
+        int mx = 0;
+        int activeDays = 0;
+        DayData peak = new DayData("", 0, 0, 0);
+        for (int c = 0; c < weeks.size(); c++) {
+            for (DayData day : weeks.get(c).days()) {
+                cells.add(new CityCell(c, day.weekday(), day.count(), day.date()));
+                if (day.count() > mx) mx = day.count();
+                if (day.count() > 0) activeDays++;
+                if (day.count() > peak.count()) peak = day;
+            }
+        }
+        if (mx <= 0) mx = 1;
+        cells.sort(Comparator.comparingInt((CityCell e) -> e.c() + e.r()).thenComparingInt(CityCell::c));
+
+        List<DayData> allDays = stats.days();
+        int bestStreak = computeBestStreak(allDays);
         String subLabel = "all".equals(stats.scopeLabel())
                 ? "contributions in the last 12 months"
                 : "public contributions (last 12 months)";
 
-        // Deterministic starfield so diffs stay minimal
-        Random rng = new Random(42L);
-        double[] radii = {0.6, 0.8, 1.0, 1.35};
-        StringBuilder starsSvg = new StringBuilder();
-        for (int i = 0; i < 95; i++) {
-            double sx = 14.0 + rng.nextDouble() * (886.0 - 14.0);
-            double sy = 14.0 + rng.nextDouble() * (456.0 - 14.0);
-            double sr = radii[rng.nextInt(radii.length)];
-            double op = 0.18 + rng.nextDouble() * (0.72 - 0.18);
-            if (i > 0) starsSvg.append("\n    ");
-            starsSvg.append(fmt("<circle cx=\"%.1f\" cy=\"%.1f\" r=\"%s\" fill=\"#e2e8f0\" fill-opacity=\"%.2f\"/>",
-                    sx, sy, sr, op));
+        StringBuilder o = new StringBuilder(64000);
+        o.append(fmt("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"%d\" height=\"%d\" viewBox=\"0 0 %d %d\" role=\"img\" aria-label=\"Year in code animated 3D city and stats\">",
+                W, H, W, H));
+        o.append("<defs>"
+                + "<radialGradient id=\"sky\" cx=\"35%\" cy=\"25%\" r=\"95%\">"
+                + "<stop offset=\"0\" stop-color=\"#1a1f48\"/>"
+                + "<stop offset=\".55\" stop-color=\"#0a0b1f\"/>"
+                + "<stop offset=\"1\" stop-color=\"#03030a\"/>"
+                + "</radialGradient>"
+                + "<linearGradient id=\"shoot\" x1=\"0\" x2=\"1\">"
+                + "<stop offset=\"0\" stop-color=\"#fff\" stop-opacity=\"0\"/>"
+                + "<stop offset=\"1\" stop-color=\"#fff\"/>"
+                + "</linearGradient>"
+                + fmt("<radialGradient id=\"halo\"><stop offset=\"0\" stop-color=\"%s\" stop-opacity=\".55\"/><stop offset=\"1\" stop-color=\"%s\" stop-opacity=\"0\"/></radialGradient>",
+                CITY_ACCENT, CITY_ACCENT)
+                + "</defs>");
+        o.append(fmt("<rect width=\"%d\" height=\"%d\" rx=\"18\" fill=\"url(#sky)\"/>", W, H));
+
+        // Sky: 70 twinkling stars and 2 shooting stars
+        for (int i = 0; i < 70; i++) {
+            int sx = (i * 211 + 37) % W;
+            int sy = (i * 97 + 11) % 330;
+            double r = 0.7 + (i % 3) * 0.45;
+            double dur = 2.5 + (i % 6) * 0.7;
+            double beg = (i % 7) * 0.4;
+            o.append(fmt("<circle cx=\"%d\" cy=\"%d\" r=\"%s\" fill=\"#fff\" opacity=\".4\">"
+                            + "<animate attributeName=\"opacity\" values=\".1;.9;.1\" dur=\"%.1fs\" begin=\"%.1fs\" repeatCount=\"indefinite\"/></circle>",
+                    sx, sy, fmtCoord(r), dur, beg));
+        }
+        int[][] shoots = {{70, 9, 25}, {150, 13, 70}}; // y0, dur, beg*10
+        for (int k = 0; k < shoots.length; k++) {
+            int y0 = shoots[k][0];
+            int dur = shoots[k][1];
+            double beg = shoots[k][2] / 10.0;
+            o.append(fmt("<g opacity=\"0\"><rect x=\"0\" y=\"0\" width=\"120\" height=\"2\" rx=\"1\" fill=\"url(#shoot)\" transform=\"rotate(20)\"/>"
+                            + "<animateTransform attributeName=\"transform\" type=\"translate\" values=\"%d %d;%d %d\" keyTimes=\"0;1\" dur=\"1.1s\" begin=\"%.1fs;shoot%d.end+%ds\" id=\"shoot%d\" fill=\"freeze\"/>"
+                            + "<animate attributeName=\"opacity\" values=\"0;1;0\" dur=\"1.1s\" begin=\"%.1fs;shoot%d.end+%ds\"/></g>",
+                    200 + k * 300, y0 - 60, 620 + k * 300, y0 + 90,
+                    beg, k, dur, k, beg, k, dur));
         }
 
-        // Last 364 days grouped into 52 weeks x 7 days
-        int fromIdx = Math.max(0, days.size() - 364);
-        List<DayData> recentDays = days.subList(fromIdx, days.size());
-        int maxCount = recentDays.stream().mapToInt(DayData::count).max().orElse(1);
-        if (maxCount <= 0) maxCount = 1;
+        // The city: rises as a wave, then a continuous ripple runs across it forever
+        double loop = 5.0;
+        double rippleStart = 4.2;
+        int[] shifts = {0, -12, -21};
+        double peakPx = 0.0, peakPy = 0.0, peakBegin = 0.0;
+        boolean hasPeak = false;
 
-        List<List<DayData>> weeks = new ArrayList<>();
-        for (int i = 0; i < recentDays.size(); i += 7) {
-            weeks.add(recentDays.subList(i, Math.min(recentDays.size(), i + 7)));
-        }
-        int numWeeks = Math.max(weeks.size(), 1);
+        for (CityCell cell : cells) {
+            int c = cell.c();
+            int r = cell.r();
+            int cnt = cell.cnt();
+            double h = cnt == 0 ? 2.0 : 7.0 + (HMAX - 7.0) * Math.pow(cnt / (double) mx, 0.6);
+            double lift = cnt == 0 ? 9.0 : 26.0;
+            double hue = ((110.0 - (c / (double) Math.max(n - 1, 1)) * 260.0) % 360.0 + 360.0) % 360.0;
+            int lt = cnt == 0 ? 16 : 40 + 6 * levelForCount(cnt);
 
-        double originX = 114.0;
-        double originY = 166.0;
-        double stepWx = 8.4;
-        double stepWy = 4.5;
-        double stepDx = -8.4;
-        double stepDy = 4.5;
-        double barW = 11.4;
-        double barD = 11.4;
+            String[] flat = cityFaces(ox, oy, wx, wy, dx, dy, c, r, 0.0);
+            String[] full = cityFaces(ox, oy, wx, wy, dx, dy, c, r, h);
+            String[] up = cityFaces(ox, oy, wx, wy, dx, dy, c, r, h + lift);
+            double begin = 0.5 + c * 0.04;
+            double p = 0.03 + (c / (double) Math.max(n - 1, 1)) * 0.8;
+            String kt = fmt("0;%.3f;%.3f;%.3f;1", p, p + 0.06, p + 0.13);
 
-        StringBuilder skyline = new StringBuilder();
-        for (int wi = 0; wi < weeks.size(); wi++) {
-            double t = wi / (double) Math.max(numWeeks - 1, 1);
-            String col = spectrumColor(t);
-            List<DayData> week = weeks.get(wi);
-            for (int di = 0; di < week.size(); di++) {
-                int cnt = week.get(di).count();
-                double x = originX + wi * stepWx + di * stepDx;
-                double y = originY + wi * stepWy + di * stepDy;
-                if (skyline.length() > 0) skyline.append("\n      ");
-                if (cnt > 0) {
-                    double norm = cnt / (double) maxCount;
-                    double h = 18.0 + Math.pow(norm, 0.75) * 68.0;
-                    skyline.append(isoBar(x, y, barW, barD, h, col, true));
-                } else {
-                    skyline.append(isoBar(x, y, barW, barD, 2.4, col, false));
-                }
+            for (int i = 0; i < 3; i++) {
+                String col = fmt("hsl(%.0f,72%%,%d%%)", hue, Math.max(lt + shifts[i], 6));
+                String flash = i == 0
+                        ? fmt("<animate attributeName=\"fill\" values=\"%s;%s;hsl(%.0f,100%%,%d%%);%s;%s\" keyTimes=\"%s\" dur=\"%.1fs\" begin=\"%.1fs\" repeatCount=\"indefinite\"/>",
+                        col, col, hue, Math.min(lt + 38, 92), col, col, kt, loop, rippleStart)
+                        : "";
+                o.append(fmt("<polygon points=\"%s\" fill=\"%s\">"
+                                + "<animate attributeName=\"points\" from=\"%s\" to=\"%s\" begin=\"%.2fs\" dur=\".7s\" fill=\"freeze\"/>"
+                                + "<animate attributeName=\"points\" values=\"%s;%s;%s;%s;%s\" keyTimes=\"%s\" dur=\"%.1fs\" begin=\"%.1fs\" repeatCount=\"indefinite\"/>%s</polygon>",
+                        flat[i], col, flat[i], full[i], begin,
+                        full[i], full[i], up[i], full[i], full[i], kt, loop, rippleStart, flash));
+            }
+
+            if (peak.count() > 0 && peak.date().equals(cell.date())) {
+                double[] pt = isoProj(ox, oy, wx, wy, dx, dy, c + 0.5, r + 0.5, h);
+                peakPx = pt[0];
+                peakPy = pt[1];
+                peakBegin = begin;
+                hasPeak = true;
             }
         }
 
-        // 2x3 Stats Grid
-        String[][] statCards = {
-                {"commits", fmt("%,d", stats.commits()), "12 months", "#d4ff3b"},
-                {"pull requests", fmt("%,d", stats.pullRequests()), "12 months", "#f8fafc"},
-                {"stars earned", fmt("%,d", stats.stars()), "all repos", "#f8fafc"},
-                {"forks", fmt("%,d", stats.forks()), "all repos", "#f8fafc"},
-                {"public repos", fmt("%,d", stats.publicRepos()), "owned", "#f8fafc"},
-                {"best streak", fmt("%,d", bestStreak), "days in a row", "#f8fafc"}
-        };
-        StringBuilder statsBlock = new StringBuilder();
-        for (int i = 0; i < statCards.length; i++) {
-            int colI = i % 2;
-            int rowI = i / 2;
-            int sx = 602 + colI * 136;
-            int sy = 64 + rowI * 74;
-            if (i > 0) statsBlock.append('\n');
-            statsBlock.append(fmt("""
-                        <g transform="translate(%d,%d)">
-                          <rect width="124" height="64" rx="10" fill="#0d132b" fill-opacity="0.82" stroke="#28335c" stroke-width="1"/>
-                          <text x="12" y="19" font-family="%s" font-size="10.2" fill="#94a3b8">%s</text>
-                          <text x="12" y="42" font-family="%s" font-size="22" font-weight="800" fill="%s">%s</text>
-                          <text x="12" y="56" font-family="%s" font-size="9.2" fill="#64748b">%s</text>
-                        </g>""",
-                    sx, sy,
-                    FONT_MONO, esc(statCards[i][0]),
-                    FONT_SANS, statCards[i][3], esc(statCards[i][1]),
-                    FONT_MONO, esc(statCards[i][2])));
+        // Best day callout marker
+        if (hasPeak && peak.count() > 0) {
+            String dayStr = peak.date();
+            try {
+                dayStr = LocalDate.parse(peak.date())
+                        .format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.US));
+            } catch (Exception ignored) {
+                // keep raw ISO string
+            }
+            String topText = "best day · " + dayStr;
+            String subText = peak.count() + (peak.count() == 1 ? " contribution" : " contributions");
+            double badgeW = Math.max(168.0, 24.0 + topText.length() * 7.6);
+            boolean left = peakPx > 600.0;
+            double lx = left ? peakPx - badgeW - 30.0 : peakPx + 30.0;
+            double ly = peakPy - 62.0;
+            double lineEndX = lx + (left ? badgeW : 0.0);
+            String inner = fmt(
+                    "<circle cx=\"%.1f\" cy=\"%.1f\" r=\"26\" fill=\"url(#halo)\"><animate attributeName=\"r\" values=\"18;34;18\" dur=\"2s\" repeatCount=\"indefinite\"/></circle>"
+                            + "<circle cx=\"%.1f\" cy=\"%.1f\" r=\"4\" fill=\"%s\"/>"
+                            + "<path d=\"M%.1f %.1f L%.1f %.1f\" stroke=\"%s\" stroke-width=\"1.5\" stroke-dasharray=\"3 3\"/>"
+                            + "<rect x=\"%.1f\" y=\"%.1f\" width=\"%.0f\" height=\"48\" rx=\"10\" fill=\"#0f0f16\" stroke=\"%s\" stroke-opacity=\".6\"/>"
+                            + "<text x=\"%.1f\" y=\"%.1f\" font-family=\"%s\" font-size=\"12\" fill=\"%s\">%s</text>"
+                            + "<text x=\"%.1f\" y=\"%.1f\" font-family=\"%s\" font-size=\"15\" font-weight=\"700\" fill=\"#fff\">%s</text>",
+                    peakPx, peakPy, peakPx, peakPy, CITY_ACCENT,
+                    peakPx, peakPy, lineEndX, ly + 24.0, CITY_ACCENT,
+                    lx, ly, badgeW, CITY_ACCENT,
+                    lx + 12.0, ly + 20.0, CITY_MONO, CITY_ACCENT, esc(topText),
+                    lx + 12.0, ly + 39.0, CITY_FONT, esc(subText));
+            o.append(cityAppear(inner, peakBegin + 1.4, 8.0));
         }
 
-        // Donut chart (top 5 languages by code size)
+        // Headline
+        o.append(fmt("<text x=\"44\" y=\"56\" font-family=\"%s\" font-size=\"15\" fill=\"%s\">~/year-in-code</text>",
+                CITY_MONO, CITY_ACCENT));
+        o.append(cityCountup(44, 108, stats.totalContributions(), 0.4, 46, "#ffffff", "start", 800, ""));
+        o.append(cityAppear(fmt(
+                "<text x=\"44\" y=\"136\" font-family=\"%s\" font-size=\"17\" fill=\"#a9adc6\">%s · %d active days</text>",
+                CITY_FONT, esc(subLabel), activeDays), 1.2, 6.0));
+
+        // 2x3 translucent stat tiles
+        String[] tileLabels = {"commits", "pull requests", "stars earned", "forks", "public repos", "best streak"};
+        int[] tileVals = {stats.commits(), stats.pullRequests(), stats.stars(), stats.forks(), stats.publicRepos(), bestStreak};
+        String[] tileSubs = {"12 months", "12 months", "all repos", "all repos", "owned", "days in a row"};
+        int x0 = 870, y0 = 92, tw = 142, th = 84, gap = 12;
+        for (int i = 0; i < 6; i++) {
+            int x = x0 + (i % 2) * (tw + gap);
+            int y = y0 + (i / 2) * (th + gap);
+            double b = 1.0 + i * 0.15;
+            String inner = fmt(
+                    "<rect x=\"%d\" y=\"%d\" width=\"%d\" height=\"%d\" rx=\"14\" fill=\"#ffffff\" fill-opacity=\".06\" stroke=\"#ffffff\" stroke-opacity=\".12\"/>"
+                            + "<text x=\"%d\" y=\"%d\" font-family=\"%s\" font-size=\"13\" fill=\"#a9adc6\">%s</text>"
+                            + "<text x=\"%d\" y=\"%d\" font-family=\"%s\" font-size=\"10.5\" fill=\"#6d7190\">%s</text>",
+                    x, y, tw, th,
+                    x + 14, y + 24, CITY_FONT, esc(tileLabels[i]),
+                    x + 14, y + 74, CITY_MONO, esc(tileSubs[i]));
+            o.append(cityAppear(inner, b, 14.0));
+            o.append(cityCountup(x + 14, y + 57, tileVals[i], b + 0.3, 28,
+                    i < 2 ? CITY_ACCENT : "#ffffff", "start", 800, ""));
+        }
+
+        // Languages: donut that draws itself, then turns slowly
         List<LangShare> langs = stats.languages();
-        List<LangShare> topLangs = langs.subList(0, Math.min(5, langs.size()));
-        double cx = 656.0;
-        double cy = 386.0;
-        StringBuilder donutSegs = new StringBuilder();
-        StringBuilder legendRows = new StringBuilder();
-
-        if (!topLangs.isEmpty()) {
-            double shownPctSum = topLangs.stream().mapToDouble(LangShare::pct).sum();
-            double scale = shownPctSum > 0.0 ? 100.0 / shownPctSum : 1.0;
-            double angle = 0.0;
-            for (int i = 0; i < topLangs.size(); i++) {
-                LangShare ls = topLangs.get(i);
-                double span = ls.pct() * scale * 3.6;
-                String color = LANG_COLORS.getOrDefault(ls.name(), "#94a3b8");
-                double gap = topLangs.size() > 1 ? 2.0 : 0.0;
-                if (i > 0) {
-                    donutSegs.append("\n      ");
-                    legendRows.append('\n');
-                }
-                String arc = donutArc(cx, cy, 44, 30, angle + gap / 2.0, angle + span - gap / 2.0, color);
-                if (!arc.isEmpty()) {
-                    donutSegs.append(arc);
-                }
-                angle += span;
-
-                int ly = 354 + i * 17;
-                legendRows.append(fmt(
-                        "    <circle cx=\"722\" cy=\"%.1f\" r=\"3.5\" fill=\"%s\"/>"
-                                + "    <text x=\"732\" y=\"%d\" font-family=\"%s\" font-size=\"10.5\" fill=\"#e2e8f0\">%s</text>"
-                                + "    <text x=\"862\" y=\"%d\" text-anchor=\"end\" font-family=\"%s\" font-size=\"10.5\" fill=\"#94a3b8\">%.1f%%</text>",
-                        ly - 3.5, color, ly, FONT_MONO, esc(ls.name()), ly, FONT_MONO, ls.pct()));
-            }
-        } else {
-            donutSegs.append(donutArc(cx, cy, 44, 30, 0, 360, "#334155"));
+        long totalBytes = langs.stream().mapToLong(LangShare::bytes).sum();
+        if (totalBytes <= 0) totalBytes = 1;
+        List<LangShare> parts = new ArrayList<>(langs.subList(0, Math.min(5, langs.size())));
+        long shownBytes = parts.stream().mapToLong(LangShare::bytes).sum();
+        long restBytes = totalBytes - shownBytes;
+        if (restBytes > 0) {
+            parts.add(new LangShare("Other", restBytes, (restBytes * 100.0) / totalBytes, "#5b6078"));
         }
+
+        double cx = 930.0, cy = 560.0, rad = 56.0;
+        double circ = 2.0 * Math.PI * rad;
+        o.append(cityAppear(fmt(
+                "<text x=\"%d\" y=\"%.0f\" font-family=\"%s\" font-size=\"15\" font-weight=\"700\" fill=\"#ffffff\">Top languages</text>"
+                        + "<text x=\"%d\" y=\"%.0f\" font-family=\"%s\" font-size=\"10.5\" fill=\"#6d7190\" text-anchor=\"end\">by code size</text>",
+                x0, cy - 88, CITY_FONT, x0 + 296, cy - 88, CITY_MONO), 2.0, 6.0));
+
+        StringBuilder seg = new StringBuilder();
+        double acc = 0.0;
+        for (int i = 0; i < parts.size(); i++) {
+            LangShare ls = parts.get(i);
+            double ln = (ls.bytes() / (double) totalBytes) * circ;
+            double b = 2.2 + i * 0.18;
+            seg.append(fmt(
+                    "<circle cx=\"%.0f\" cy=\"%.0f\" r=\"%.0f\" fill=\"none\" stroke=\"%s\" stroke-width=\"18\" stroke-dasharray=\"0 %.1f\" stroke-dashoffset=\"%.1f\">"
+                            + "<animate attributeName=\"stroke-dasharray\" from=\"0 %.1f\" to=\"%.1f %.1f\" begin=\"%.2fs\" dur=\".6s\" fill=\"freeze\"/></circle>",
+                    cx, cy, rad, ls.color(), circ, -acc, circ, Math.max(ln - 2.0, 0.5), circ, b));
+            acc += ln;
+            double ly = cy - 62.0 + i * 24.0;
+            o.append(cityAppear(fmt(
+                    "<circle cx=\"%d\" cy=\"%.0f\" r=\"5\" fill=\"%s\"/>"
+                            + "<text x=\"%d\" y=\"%.0f\" font-family=\"%s\" font-size=\"13.5\" fill=\"#e8e8ef\">%s</text>"
+                            + "<text x=\"%d\" y=\"%.0f\" font-family=\"%s\" font-size=\"12.5\" fill=\"#a9adc6\" text-anchor=\"end\">%.1f%%</text>",
+                    x0 + 132, ly - 4, ls.color(),
+                    x0 + 144, ly, CITY_FONT, esc(ls.name()),
+                    x0 + 296, ly, CITY_MONO, (ls.bytes() * 100.0) / totalBytes), b, 4.0));
+        }
+
+        if (parts.isEmpty()) {
+            seg.append(fmt("<circle cx=\"%.0f\" cy=\"%.0f\" r=\"%.0f\" fill=\"none\" stroke=\"#334155\" stroke-width=\"18\"/>",
+                    cx, cy, rad));
+        }
+        o.append(fmt("<g transform=\"rotate(-90 %.0f %.0f)\"><g>%s"
+                        + "<animateTransform attributeName=\"transform\" type=\"rotate\" from=\"0 %.0f %.0f\" to=\"360 %.0f %.0f\" dur=\"40s\" begin=\"3.5s\" repeatCount=\"indefinite\"/></g></g>",
+                cx, cy, seg, cx, cy, cx, cy));
+        o.append(fmt("<text x=\"%.0f\" y=\"%.0f\" font-family=\"%s\" font-size=\"17\" font-weight=\"800\" fill=\"#fff\" text-anchor=\"middle\">%d</text>"
+                        + "<text x=\"%.0f\" y=\"%.0f\" font-family=\"%s\" font-size=\"10\" fill=\"#a9adc6\" text-anchor=\"middle\">languages</text>",
+                cx, cy + 6, CITY_FONT, langs.size(),
+                cx, cy + 22, CITY_FONT));
 
         String updatedStr = ZonedDateTime.now(ZoneOffset.UTC)
                 .format(DateTimeFormatter.ofPattern("dd MMM yyyy", Locale.US));
+        o.append(fmt("<text x=\"44\" y=\"%d\" font-family=\"%s\" font-size=\"11\" fill=\"#6d7190\">one building per day · taller = more contributions · updated %s</text>",
+                H - 28, CITY_MONO, updatedStr));
+        o.append("</svg>\n");
+        return o.toString();
+    }
 
-        return fmt("""
-                <svg xmlns="http://www.w3.org/2000/svg" width="900" height="476" viewBox="0 0 900 476" fill="none" role="img" aria-label="Year in code contribution skyline and stats">
-                  <defs>
-                    <linearGradient id="ybg" x1="0" y1="0" x2="900" y2="476" gradientUnits="userSpaceOnUse">
-                      <stop offset="0%%" stop-color="#050814"/>
-                      <stop offset="52%%" stop-color="#090e22"/>
-                      <stop offset="100%%" stop-color="#0b1026"/>
-                    </linearGradient>
-                    <radialGradient id="yneb1" cx="28%%" cy="46%%" r="42%%">
-                      <stop offset="0%%" stop-color="#4c1d95" stop-opacity="0.28"/>
-                      <stop offset="100%%" stop-color="#4c1d95" stop-opacity="0"/>
-                    </radialGradient>
-                    <radialGradient id="yneb2" cx="44%%" cy="62%%" r="36%%">
-                      <stop offset="0%%" stop-color="#be185d" stop-opacity="0.22"/>
-                      <stop offset="100%%" stop-color="#be185d" stop-opacity="0"/>
-                    </radialGradient>
-                    <radialGradient id="yneb3" cx="20%%" cy="32%%" r="28%%">
-                      <stop offset="0%%" stop-color="#84cc16" stop-opacity="0.14"/>
-                      <stop offset="100%%" stop-color="#84cc16" stop-opacity="0"/>
-                    </radialGradient>
-                    <linearGradient id="meteor" x1="0" y1="0" x2="1" y2="0.4">
-                      <stop offset="0%%" stop-color="#ffffff" stop-opacity="0"/>
-                      <stop offset="100%%" stop-color="#e0f2fe" stop-opacity="0.9"/>
-                    </linearGradient>
-                    <clipPath id="yclip">
-                      <rect x="1" y="1" width="898" height="474" rx="16"/>
-                    </clipPath>
-                  </defs>
+    // -----------------------------------------------------------------------
+    // Fish Tank (fish-tank.svg) — ported from Yadavbalbir/Yadavbalbir/scripts/fish.py
+    // -----------------------------------------------------------------------
 
-                  <g clip-path="url(#yclip)">
-                    <rect width="900" height="476" fill="url(#ybg)"/>
-                    <rect width="900" height="476" fill="url(#yneb1)"/>
-                    <rect width="900" height="476" fill="url(#yneb2)"/>
-                    <rect width="900" height="476" fill="url(#yneb3)"/>
+    record GridCell(int c, int r) {}
 
-                    <!-- Starfield -->
-                    %s
+    record SmoothPath(String d, double totalLength, List<Double> at) {}
 
-                    <!-- Subtle shooting star -->
-                    <line x1="395" y1="92" x2="458" y2="112" stroke="url(#meteor)" stroke-width="1.4" stroke-linecap="round"/>
-                    <circle cx="458" cy="112" r="1.8" fill="#f0f9ff"/>
-                    <line x1="185" y1="330" x2="225" y2="342" stroke="url(#meteor)" stroke-width="1" stroke-linecap="round" opacity="0.65"/>
+    private static final int FISH_P = 15;
+    private static final int FISH_S = 12;
+    private static final int FISH_GX = 34;
+    private static final int FISH_GY = 62;
+    private static final double FISH_SPEED = 68.0;
+    private static final double FISH_SCALE = 1.25;
+    private static final String[] FISH_CELLS = {"#ffffff", "#2c4a0e", "#4b7410", "#8cc21a", "#d7ff3c"};
+    private static final String FISH_FOOD = "#9fe8ff";
 
-                    <!-- Header -->
-                    <text x="36" y="36" font-family="%s" font-size="12" fill="#94a3b8">~/year-in-code</text>
-                    <text x="36" y="76" font-family="%s" font-size="38" font-weight="800" fill="#f8fafc" letter-spacing="-0.8">%,d</text>
-                    <text x="36" y="96" font-family="%s" font-size="11.2" fill="#94a3b8">%s · %d active days</text>
+    private static double[] fishCenter(int c, int r) {
+        return new double[]{FISH_GX + c * FISH_P + FISH_S / 2.0, FISH_GY + r * FISH_P + FISH_S / 2.0};
+    }
 
-                    <!-- 3D Isometric Skyline -->
-                    <g>
-                      %s
-                    </g>
+    private static double ptDist(double[] a, double[] b) {
+        return Math.hypot(a[0] - b[0], a[1] - b[1]);
+    }
 
-                    <!-- Stats Grid (2x3) -->
-                %s
+    private static List<GridCell> routeThroughEmpty(Set<GridCell> empty, double[] startXy) {
+        Set<GridCell> left = new HashSet<>(empty);
+        GridCell cur = null;
+        double bestStart = Double.MAX_VALUE;
+        for (GridCell cell : left) {
+            double d = ptDist(fishCenter(cell.c(), cell.r()), startXy);
+            if (d < bestStart) {
+                bestStart = d;
+                cur = cell;
+            }
+        }
+        List<GridCell> order = new ArrayList<>();
+        order.add(cur);
+        left.remove(cur);
 
-                    <!-- Top Languages Card -->
-                    <text x="604" y="316" font-family="%s" font-size="13.5" font-weight="700" fill="#f8fafc">Top languages</text>
-                    <text x="862" y="316" text-anchor="end" font-family="%s" font-size="10" fill="#64748b">by code size</text>
-                    <line x1="604" y1="325" x2="862" y2="325" stroke="#28335c" stroke-width="1"/>
+        int[][] dirs = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+        while (!left.isEmpty()) {
+            Map<GridCell, GridCell> seen = new HashMap<>();
+            Deque<GridCell> q = new ArrayDeque<>();
+            seen.put(cur, null);
+            q.add(cur);
+            GridCell found = null;
+            while (!q.isEmpty()) {
+                GridCell node = q.poll();
+                if (left.contains(node)) {
+                    found = node;
+                    break;
+                }
+                for (int[] dir : dirs) {
+                    GridCell nb = new GridCell(node.c() + dir[0], node.r() + dir[1]);
+                    if (empty.contains(nb) && !seen.containsKey(nb)) {
+                        seen.put(nb, node);
+                        q.add(nb);
+                    }
+                }
+            }
+            List<GridCell> hop = new ArrayList<>();
+            if (found == null) {
+                double[] curXy = fishCenter(cur.c(), cur.r());
+                double bestD = Double.MAX_VALUE;
+                for (GridCell cell : left) {
+                    double d = ptDist(fishCenter(cell.c(), cell.r()), curXy);
+                    if (d < bestD) {
+                        bestD = d;
+                        found = cell;
+                    }
+                }
+                hop.add(found);
+            } else {
+                GridCell node = found;
+                while (!node.equals(cur)) {
+                    hop.add(node);
+                    node = seen.get(node);
+                }
+                java.util.Collections.reverse(hop);
+            }
+            for (GridCell h : hop) {
+                order.add(h);
+                left.remove(h);
+            }
+            cur = found;
+        }
+        return order;
+    }
 
-                    <g>
-                      %s
-                      <text x="%.1f" y="%.1f" text-anchor="middle" font-family="%s" font-size="18" font-weight="800" fill="#f8fafc">%d</text>
-                      <text x="%.1f" y="%.1f" text-anchor="middle" font-family="%s" font-size="7.4" fill="#94a3b8">languages</text>
-                    </g>
-                %s
+    private static double quadBezierLen(double[] a, double[] b, double[] c) {
+        int steps = 12;
+        double total = 0.0;
+        double[] prev = a;
+        for (int i = 1; i <= steps; i++) {
+            double t = i / (double) steps;
+            double omt = 1.0 - t;
+            double[] p = {
+                    omt * omt * a[0] + 2.0 * omt * t * b[0] + t * t * c[0],
+                    omt * omt * a[1] + 2.0 * omt * t * b[1] + t * t * c[1]
+            };
+            total += ptDist(prev, p);
+            prev = p;
+        }
+        return total;
+    }
 
-                    <!-- Footer caption -->
-                    <text x="36" y="454" font-family="%s" font-size="10" fill="#64748b">one building per day · taller = more contributions · updated %s</text>
-                  </g>
+    private static SmoothPath smoothPath(List<double[]> points, double rc) {
+        StringBuilder d = new StringBuilder();
+        d.append(fmt("M%.1f %.1f", points.get(0)[0], points.get(0)[1]));
+        List<Double> at = new ArrayList<>();
+        at.add(0.0);
+        double[] pos = points.get(0);
+        double dist = 0.0;
 
-                  <rect x="1" y="1" width="898" height="474" rx="16" stroke="#28335c" stroke-width="1.3"/>
-                </svg>
-                """,
-                starsSvg,
-                FONT_MONO, FONT_SANS, stats.totalContributions(),
-                FONT_MONO, esc(subLabel), activeDays,
-                skyline,
-                statsBlock,
-                FONT_SANS, FONT_MONO,
-                donutSegs, cx, cy + 1.0, FONT_SANS, langs.size(),
-                cx, cy + 13.0, FONT_MONO,
-                legendRows,
-                FONT_MONO, updatedStr
-        );
+        for (int i = 1; i < points.size(); i++) {
+            double[] v = points.get(i);
+            if (i == points.size() - 1) {
+                dist += ptDist(pos, v);
+                d.append(fmt(" L%.1f %.1f", v[0], v[1]));
+                at.add(dist);
+                break;
+            }
+            double[] a = points.get(i - 1);
+            double[] b = points.get(i + 1);
+            double lin = ptDist(a, v);
+            double lout = ptDist(v, b);
+            if (lin == 0.0 || lout == 0.0) {
+                at.add(dist);
+                continue;
+            }
+            double r = Math.min(rc, Math.min(lin / 2.0, lout / 2.0));
+            double[] p1 = {v[0] + ((a[0] - v[0]) / lin) * r, v[1] + ((a[1] - v[1]) / lin) * r};
+            double[] p2 = {v[0] + ((b[0] - v[0]) / lout) * r, v[1] + ((b[1] - v[1]) / lout) * r};
+            dist += ptDist(pos, p1);
+            d.append(fmt(" L%.1f %.1f", p1[0], p1[1]));
+            double ql = quadBezierLen(p1, v, p2);
+            at.add(dist + ql / 2.0);
+            dist += ql;
+            d.append(fmt(" Q%.1f %.1f %.1f %.1f", v[0], v[1], p2[0], p2[1]));
+            pos = p2;
+        }
+        return new SmoothPath(d.toString(), dist, at);
+    }
+
+    private static String fishShapeSvg() {
+        return "<g><polygon points=\"-21,0 -32,-10 -28,0 -32,10\" fill=\"#ff8a3d\">"
+                + "<animateTransform attributeName=\"transform\" type=\"rotate\" values=\"-14 -21 0;14 -21 0;-14 -21 0\" dur=\".7s\" repeatCount=\"indefinite\"/></polygon></g>"
+                + "<path d=\"M-15 -6 Q-10 -15 -3 -6 Z M-15 6 Q-10 15 -3 6 Z\" fill=\"#ff8a3d\"/>"
+                + "<ellipse cx=\"-10\" cy=\"0\" rx=\"12\" ry=\"8\" fill=\"url(#fb)\"/>"
+                + "<path d=\"M-15 -6 Q-12 0 -15 6\" stroke=\"#ffffff\" stroke-opacity=\".45\" stroke-width=\"1.4\" fill=\"none\"/>"
+                + "<circle cx=\"-5\" cy=\"0\" r=\"2.6\" fill=\"#ffffff\"/><circle cx=\"-4.4\" cy=\"0\" r=\"1.3\" fill=\"#0d1117\"/>"
+                + "<polygon points=\"-2,0 2.5,-1 2.5,1\" fill=\"#0b1630\">"
+                + "<animate attributeName=\"points\" values=\"-2,0 2.5,-1 2.5,1;-3,0 2.5,-4.5 2.5,4.5;-2,0 2.5,-1 2.5,1\" dur=\".45s\" repeatCount=\"indefinite\"/></polygon>";
     }
 
     static String renderFishTank(Stats stats) {
-        List<DayData> allDays = stats.days();
-        List<DayData> days = allDays.subList(Math.max(0, allDays.size() - 371), allDays.size());
-        long activeDays = days.stream().filter(d -> d.count() > 0).count();
-        long emptyDays = Math.max(days.size() - activeDays, 0);
+        List<WeekData> weeks = stats.weeks();
+        if (weeks.size() > 53) {
+            weeks = weeks.subList(weeks.size() - 53, weeks.size());
+        }
+        int n = Math.max(weeks.size(), 1);
+        int W = FISH_GX * 2 + n * FISH_P - (FISH_P - FISH_S);
+        int H = FISH_GY + 7 * FISH_P - (FISH_P - FISH_S) + 48;
 
-        int cols = 53;
-        double pitchX = 15.6;
-        double pitchY = 14.5;
-        double gridW = cols * pitchX;
-        double gridX = (900.0 - gridW) / 2.0 + 3.0;
-        double gridY = 52.0;
+        Map<GridCell, Integer> days = new LinkedHashMap<>();
+        Set<GridCell> empty = new HashSet<>();
+        for (int c = 0; c < weeks.size(); c++) {
+            for (DayData d : weeks.get(c).days()) {
+                GridCell cell = new GridCell(c, d.weekday());
+                days.put(cell, d.count());
+                if (d.count() == 0) {
+                    empty.add(cell);
+                }
+            }
+        }
+        int active = days.size() - empty.size();
 
-        Map<Integer, String> levelColors = Map.of(
-                1, "#4d7c0f",
-                2, "#84cc16",
-                3, "#a3e635",
-                4, "#d9f93d"
-        );
+        double[] entry = {-50.0, FISH_GY + 3 * FISH_P + FISH_S / 2.0};
+        List<GridCell> order = empty.isEmpty() ? List.of() : routeThroughEmpty(empty, entry);
+        List<double[]> pts = new ArrayList<>();
+        pts.add(entry);
+        for (GridCell e : order) {
+            pts.add(fishCenter(e.c(), e.r()));
+        }
+        double exitY = order.isEmpty() ? entry[1] : fishCenter(order.get(order.size() - 1).c(), order.get(order.size() - 1).r())[1];
+        pts.add(new double[]{W + 50.0, exitY});
 
-        StringBuilder grid = new StringBuilder();
-        for (int idx = 0; idx < days.size(); idx++) {
-            int wi = idx / 7;
-            int di = idx % 7;
-            if (wi >= cols) break;
-            DayData d = days.get(idx);
-            double cx = gridX + wi * pitchX;
-            double cy = gridY + di * pitchY;
-            if (grid.length() > 0) grid.append("\n    ");
-            if (d.count() > 0) {
-                String color = levelColors.getOrDefault(d.level(), "#a3e635");
-                grid.append(fmt("<rect x=\"%.1f\" y=\"%.1f\" width=\"11\" height=\"11\" rx=\"2.4\" fill=\"%s\"><title>%s: %d contribution(s)</title></rect>",
-                        cx, cy, color, esc(d.date()), d.count()));
+        SmoothPath sp = smoothPath(pts, 6.5);
+        double move = Math.max(sp.totalLength() / FISH_SPEED, 0.5);
+        double totalDur = move + 2.5;
+        Map<GridCell, Double> eaten = new LinkedHashMap<>();
+        for (int i = 0; i < order.size(); i++) {
+            eaten.putIfAbsent(order.get(i), sp.at().get(i + 1) / FISH_SPEED / totalDur);
+        }
+        double back = (move + 0.4) / totalDur;
+
+        StringBuilder o = new StringBuilder(64000);
+        o.append(fmt("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"%d\" height=\"%d\" viewBox=\"0 0 %d %d\" role=\"img\" aria-label=\"Fish tank: a fish swims through the empty days of the contribution graph and eats the food in them.\">",
+                W, H, W, H));
+        o.append("<defs>"
+                + "<linearGradient id=\"tank\" x1=\"0\" y1=\"0\" x2=\".35\" y2=\"1\">"
+                + "<stop offset=\"0\" stop-color=\"#121a46\"/>"
+                + "<stop offset=\".6\" stop-color=\"#0a1230\"/>"
+                + "<stop offset=\"1\" stop-color=\"#05141c\"/>"
+                + "</linearGradient>"
+                + "<linearGradient id=\"ray\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\">"
+                + "<stop offset=\"0\" stop-color=\"#9fe8ff\" stop-opacity=\".09\"/>"
+                + "<stop offset=\"1\" stop-color=\"#9fe8ff\" stop-opacity=\"0\"/>"
+                + "</linearGradient>"
+                + "<linearGradient id=\"fb\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\">"
+                + "<stop offset=\"0\" stop-color=\"#ffb347\"/>"
+                + "<stop offset=\"1\" stop-color=\"#ff6a3d\"/>"
+                + "</linearGradient>"
+                + fmt("<clipPath id=\"panel\"><rect width=\"%d\" height=\"%d\" rx=\"18\"/></clipPath></defs>", W, H));
+        o.append(fmt("<g clip-path=\"url(#panel)\"><rect width=\"%d\" height=\"%d\" fill=\"url(#tank)\"/>", W, H));
+
+        // Swaying light rays
+        int[] rayX = {120, 420, 700};
+        for (int i = 0; i < rayX.length; i++) {
+            int x = rayX[i];
+            o.append(fmt("<polygon points=\"%d,0 %d,0 %d,%d %d,%d\" fill=\"url(#ray)\">"
+                            + "<animateTransform attributeName=\"transform\" type=\"translate\" values=\"0 0;%d 0;0 0\" dur=\"%ds\" repeatCount=\"indefinite\"/></polygon>",
+                    x, x + 70, x + 150, H, x + 20, H, 18 - i * 9, 9 + i * 2));
+        }
+
+        // Rising bubbles
+        for (int i = 0; i < 9; i++) {
+            int x = 40 + (i * 97) % Math.max(W - 80, 1);
+            o.append(fmt("<circle cx=\"%d\" cy=\"%d\" r=\"%.1f\" fill=\"none\" stroke=\"#bfefff\" stroke-opacity=\".35\">"
+                            + "<animate attributeName=\"cy\" values=\"%d;-10\" dur=\"%.1fs\" begin=\"%.1fs\" repeatCount=\"indefinite\"/></circle>",
+                    x, H + 10, 1.6 + (i % 3), H + 10, 7.0 + (i % 4) * 1.5, i * 0.9));
+        }
+
+        // Contribution tiles
+        for (Map.Entry<GridCell, Integer> entryDay : days.entrySet()) {
+            GridCell cell = entryDay.getKey();
+            int cnt = entryDay.getValue();
+            int x = FISH_GX + cell.c() * FISH_P;
+            int y = FISH_GY + cell.r() * FISH_P;
+            if (cnt > 0) {
+                o.append(fmt("<rect x=\"%d\" y=\"%d\" width=\"%d\" height=\"%d\" rx=\"2.5\" fill=\"%s\"/>",
+                        x, y, FISH_S, FISH_S, FISH_CELLS[levelForCount(cnt)]));
             } else {
-                String delay = fmt("%.2fs", (wi / (double) cols) * 14.0);
-                grid.append(fmt("<circle cx=\"%.1f\" cy=\"%.1f\" r=\"1.9\" fill=\"#93c5fd\" fill-opacity=\"0.45\">"
-                                + "<animate attributeName=\"fill-opacity\" values=\"0.48;0.48;0.08;0.08;0.48\" "
-                                + "keyTimes=\"0;0.1;0.18;0.88;1\" dur=\"14s\" begin=\"%s\" repeatCount=\"indefinite\"/></circle>",
-                        cx + 5.5, cy + 5.5, delay));
+                o.append(fmt("<rect x=\"%d\" y=\"%d\" width=\"%d\" height=\"%d\" rx=\"2.5\" fill=\"#ffffff\" fill-opacity=\".05\"/>",
+                        x, y, FISH_S, FISH_S));
             }
         }
 
-        return fmt("""
-                <svg xmlns="http://www.w3.org/2000/svg" width="900" height="196" viewBox="0 0 900 196" fill="none" role="img" aria-label="Animated fish tank contribution graph">
-                  <defs>
-                    <linearGradient id="ftbg" x1="0" y1="0" x2="900" y2="196" gradientUnits="userSpaceOnUse">
-                      <stop offset="0%%" stop-color="#071226"/>
-                      <stop offset="50%%" stop-color="#0b1530"/>
-                      <stop offset="100%%" stop-color="#091326"/>
-                    </linearGradient>
-                    <radialGradient id="ftglow" cx="15%%" cy="50%%" r="45%%">
-                      <stop offset="0%%" stop-color="#0ea5e9" stop-opacity="0.16"/>
-                      <stop offset="100%%" stop-color="#0ea5e9" stop-opacity="0"/>
-                    </radialGradient>
-                    <radialGradient id="ftglow2" cx="85%%" cy="50%%" r="42%%">
-                      <stop offset="0%%" stop-color="#a3e635" stop-opacity="0.10"/>
-                      <stop offset="100%%" stop-color="#a3e635" stop-opacity="0"/>
-                    </radialGradient>
-                    <clipPath id="ftclip">
-                      <rect x="1" y="1" width="898" height="194" rx="16"/>
-                    </clipPath>
-                  </defs>
+        // Food dots eaten at exact arrival time
+        for (Map.Entry<GridCell, Double> e : eaten.entrySet()) {
+            GridCell cell = e.getKey();
+            double k = e.getValue();
+            double[] cxy = fishCenter(cell.c(), cell.r());
+            double g = Math.min(back + (cell.c() / (double) n) * 0.06, 0.985);
+            double k2 = Math.min(k + 0.002, g - 0.001);
+            if (k2 <= k) k2 = k + 0.0005;
+            double g2 = Math.min(g + 0.01, 0.995);
+            o.append(fmt("<circle cx=\"%.1f\" cy=\"%.1f\" r=\"1.8\" fill=\"%s\">"
+                            + "<animate attributeName=\"opacity\" values=\"1;1;0;0;1;1\" keyTimes=\"0;%.4f;%.4f;%.4f;%.4f;1\" dur=\"%.2fs\" repeatCount=\"indefinite\"/></circle>",
+                    cxy[0], cxy[1], FISH_FOOD, k, k2, g, g2, totalDur));
+        }
 
-                  <g clip-path="url(#ftclip)">
-                    <rect width="900" height="196" fill="url(#ftbg)"/>
-                    <rect width="900" height="196" fill="url(#ftglow)"/>
-                    <rect width="900" height="196" fill="url(#ftglow2)"/>
+        String motion = fmt("path=\"%s\" rotate=\"auto\" keyPoints=\"0;1;1\" keyTimes=\"0;%.4f;1\" calcMode=\"linear\" dur=\"%.2fs\" repeatCount=\"indefinite\"",
+                sp.d(), move / totalDur, totalDur);
+        for (int i = 1; i <= 3; i++) {
+            double bx = -34.0 * FISH_SCALE - i * 8.0;
+            double by = (i % 2 == 0 ? 1 : -1) * 3.0;
+            double br = 3.0 - i * 0.6;
+            double op = 0.5 - i * 0.1;
+            o.append(fmt("<circle cx=\"%.1f\" cy=\"%.1f\" r=\"%.1f\" fill=\"none\" stroke=\"#ffffff\" stroke-opacity=\"%.2f\" stroke-width=\"1.1\">"
+                            + "<animateMotion %s/></circle>",
+                    bx, by, br, op, motion));
+        }
+        o.append(fmt("<g><g transform=\"scale(%s)\">%s</g><animateMotion %s/></g>",
+                fmtCoord(FISH_SCALE), fishShapeSvg(), motion));
 
-                    <text x="34" y="32" font-family="%s" font-size="12" fill="#94a3b8">~/fish-tank</text>
-                    <text x="866" y="32" text-anchor="end" font-family="%s" font-size="11.2" fill="#94a3b8">the fish only eats empty days · commits stay.</text>
-
-                    <!-- Contribution Grid -->
-                    %s
-
-                    <!-- Animated Clownfish -->
-                    <g>
-                      <animateMotion dur="14s" repeatCount="indefinite" path="M 48 118 Q 220 74 395 112 T 740 88 T 868 124" rotate="auto"/>
-                      <!-- Bubble trail -->
-                      <circle cx="-18" cy="-4" r="2.2" fill="#7dd3fc" fill-opacity="0.55">
-                        <animate attributeName="opacity" values="0.65;0.1;0.65" dur="1.6s" repeatCount="indefinite"/>
-                      </circle>
-                      <circle cx="-26" cy="2" r="1.4" fill="#bae6fd" fill-opacity="0.45">
-                        <animate attributeName="opacity" values="0.2;0.7;0.2" dur="1.9s" repeatCount="indefinite"/>
-                      </circle>
-                      <!-- Tail -->
-                      <path d="M -8 0 L -16 -6.5 L -14 0 L -16 6.5 Z" fill="#f97316" stroke="#fed7aa" stroke-width="0.6">
-                        <animateTransform attributeName="transform" type="rotate" values="-12 -8 0;12 -8 0;-12 -8 0" dur="0.45s" repeatCount="indefinite"/>
-                      </path>
-                      <!-- Body -->
-                      <ellipse cx="0" cy="0" rx="10.5" ry="6.8" fill="#fb923c" stroke="#ea580c" stroke-width="0.8"/>
-                      <!-- White stripes -->
-                      <path d="M -2.5 -6.3 C -0.5 -2 -0.5 2 -2.5 6.3" stroke="#fff7ed" stroke-width="2.4" fill="none"/>
-                      <path d="M 3.2 -5.5 C 4.5 -2 4.5 2 3.2 5.5" stroke="#fff7ed" stroke-width="1.9" fill="none"/>
-                      <!-- Dorsal fin -->
-                      <path d="M -4 -6 Q 0 -10 4 -5.8" fill="#f97316"/>
-                      <!-- Eye -->
-                      <circle cx="6.2" cy="-1.6" r="1.5" fill="#0f172a"/>
-                      <circle cx="6.7" cy="-2.1" r="0.5" fill="#ffffff"/>
-                    </g>
-
-                    <text x="34" y="176" font-family="%s" font-size="10.5" fill="#94a3b8">%d active days · %,d contributions · %d empty days of fish food</text>
-                  </g>
-
-                  <rect x="1" y="1" width="898" height="194" rx="16" stroke="#263056" stroke-width="1.3"/>
-                </svg>
-                """,
-                FONT_MONO, FONT_MONO,
-                grid,
-                FONT_MONO, activeDays, stats.totalContributions(), emptyDays
-        );
+        o.append(fmt("<text x=\"%d\" y=\"36\" font-family=\"%s\" font-size=\"14\" font-weight=\"600\" fill=\"%s\">~/fish-tank</text>",
+                FISH_GX, CITY_MONO, CITY_ACCENT));
+        o.append(fmt("<text x=\"%d\" y=\"36\" font-family=\"%s\" font-size=\"12\" fill=\"#8f9bc4\" text-anchor=\"end\">the fish only eats empty days. the commits stay.</text>",
+                W - FISH_GX, CITY_MONO));
+        o.append(fmt("<text x=\"%d\" y=\"%d\" font-family=\"%s\" font-size=\"12\" fill=\"#8f9bc4\">%d active days · %,d contributions · %d empty days of fish food</text>",
+                FISH_GX, H - 18, CITY_MONO, active, stats.totalContributions(), empty.size()));
+        o.append(fmt("<text x=\"%d\" y=\"%d\" font-family=\"%s\" font-size=\"12\" fill=\"#5d6890\" text-anchor=\"end\">refilled daily</text>",
+                W - FISH_GX, H - 18, CITY_MONO));
+        o.append(fmt("</g><rect x=\".75\" y=\".75\" width=\"%.2f\" height=\"%.2f\" rx=\"18\" fill=\"none\" stroke=\"#ffffff\" stroke-opacity=\".12\" stroke-width=\"1.5\"/></svg>\n",
+                W - 1.5, H - 1.5));
+        return o.toString();
     }
 
     // -----------------------------------------------------------------------
