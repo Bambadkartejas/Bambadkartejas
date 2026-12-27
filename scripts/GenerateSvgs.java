@@ -50,8 +50,11 @@ public class GenerateSvgs {
     static final String PILL_PRIMARY = "@Bambadkartejas";
     static final String PILL_STATUS = "5+ yrs exp · shipping in public";
 
-    static final String ABOUT_HEADLINE =
-            "Turning complex business challenges into scalable full-stack solutions";
+    static final List<String> ABOUT_HEADLINES = List.of(
+            "Turning complex business challenges into scalable full-stack solutions",
+            "Java 17 & Spring Boot microservices built for scale & observability",
+            "Exploring Spring AI, RAG & LLMs for enterprise Java ecosystems"
+    );
     static final List<List<String>> ABOUT_PARAGRAPHS = List.of(
             List.of(
                     "I'm a Full Stack Developer & Senior Engineer at Nagarro with 5+ years of total experience — previously at",
@@ -821,98 +824,111 @@ public class GenerateSvgs {
         String first = esc(FIRST_NAME);
         String la = esc(LAST_NAME_ACCENT);
         String lr = esc(LAST_NAME_REST);
+        String cmd = "whoami";
+        double cw = cmd.length() * 8.6;
+        double cmdStart = 35.0;
+        double cursorEnd = cmdStart + cw + 2.0;
+
+        String[] orbitColors = {"#d4ff3b", "#3de0ff", "#8b6cff", "#ff7a45"};
+        int[] orbitRadii = {48, 76, 104, 130};
+        int[] orbitDurs = {14, 22, 30, 40};
+        StringBuilder rings = new StringBuilder();
+        for (int i = 0; i < orbitRadii.length; i++) {
+            int r = orbitRadii[i];
+            int dir = (i % 2 == 0) ? 360 : -360;
+            String dash = (i % 2 == 1) ? " stroke-dasharray=\"3 8\"" : "";
+            double dotR = 5.2 - i * 0.7;
+            rings.append(fmt("""
+                          <g>
+                            <circle r="%d" fill="none" stroke="#ffffff" stroke-opacity="0.14" stroke-width="1.2"%s/>
+                            <circle cx="%d" cy="0" r="%.1f" fill="%s">
+                              <animate attributeName="opacity" values="1;0.45;1" dur="2.4s" begin="%.1fs" repeatCount="indefinite"/>
+                            </circle>
+                            <animateTransform attributeName="transform" type="rotate" from="%d 0 0" to="%d 0 0" dur="%ds" repeatCount="indefinite"/>
+                          </g>
+                    """, r, dash, r, dotR, orbitColors[i], i * 0.4, i * 70, i * 70 + dir, orbitDurs[i]));
+        }
+
         return fmt("""
                 <svg xmlns="http://www.w3.org/2000/svg" width="900" height="252" viewBox="0 0 900 252" fill="none" role="img" aria-label="%s %s%s hero banner">
                   <defs>
                     <linearGradient id="bg" x1="0" y1="0" x2="900" y2="252" gradientUnits="userSpaceOnUse">
-                      <stop offset="0%%" stop-color="#0b1128"/>
-                      <stop offset="50%%" stop-color="#111234"/>
-                      <stop offset="100%%" stop-color="#081b29"/>
+                      <stop offset="0%%" stop-color="#161c4e"/>
+                      <stop offset="55%%" stop-color="#0b1030"/>
+                      <stop offset="100%%" stop-color="#060a16"/>
                     </linearGradient>
                     <linearGradient id="border" x1="0" y1="0" x2="900" y2="252" gradientUnits="userSpaceOnUse">
                       <stop offset="0%%" stop-color="#4338ca" stop-opacity="0.7"/>
                       <stop offset="50%%" stop-color="#334155" stop-opacity="0.6"/>
                       <stop offset="100%%" stop-color="#0ea5e9" stop-opacity="0.55"/>
                     </linearGradient>
-                    <radialGradient id="glowViolet" cx="44%%" cy="18%%" r="48%%">
-                      <stop offset="0%%" stop-color="#6d28d9" stop-opacity="0.55"/>
-                      <stop offset="100%%" stop-color="#6d28d9" stop-opacity="0"/>
-                    </radialGradient>
-                    <radialGradient id="glowLime" cx="30%%" cy="108%%" r="45%%">
-                      <stop offset="0%%" stop-color="#a3e635" stop-opacity="0.34"/>
-                      <stop offset="50%%" stop-color="#0d9488" stop-opacity="0.16"/>
-                      <stop offset="100%%" stop-color="#0d9488" stop-opacity="0"/>
-                    </radialGradient>
-                    <radialGradient id="glowOrb" cx="81%%" cy="50%%" r="28%%">
-                      <stop offset="0%%" stop-color="#22d3ee" stop-opacity="0.22"/>
-                      <stop offset="45%%" stop-color="#a3e635" stop-opacity="0.10"/>
-                      <stop offset="100%%" stop-color="#0a0f1f" stop-opacity="0"/>
-                    </radialGradient>
+                    <filter id="hblur" x="-50%%" y="-50%%" width="200%%" height="200%%">
+                      <feGaussianBlur stdDeviation="48"/>
+                    </filter>
+                    <linearGradient id="nameShimmer" x1="0" x2="1" y1="0" y2="0">
+                      <stop offset="0" stop-color="#f8fafc"/>
+                      <stop offset="0.45" stop-color="#f8fafc"/>
+                      <stop offset="0.55" stop-color="#d4ff3b">
+                        <animate attributeName="offset" values="-0.2;1.2" dur="4.5s" repeatCount="indefinite"/>
+                      </stop>
+                      <stop offset="0.65" stop-color="#f8fafc">
+                        <animate attributeName="offset" values="-0.1;1.3" dur="4.5s" repeatCount="indefinite"/>
+                      </stop>
+                      <stop offset="1" stop-color="#f8fafc"/>
+                    </linearGradient>
+                    <clipPath id="typed">
+                      <rect x="%.1f" y="42" height="24" width="0">
+                        <animate attributeName="width" values="0;0;%.1f;%.1f;0" keyTimes="0;0.08;0.3;0.9;1" dur="7s" repeatCount="indefinite"/>
+                      </rect>
+                    </clipPath>
                     <radialGradient id="centerGlow" cx="50%%" cy="50%%" r="50%%">
-                      <stop offset="0%%" stop-color="#d4ff3b" stop-opacity="0.85"/>
-                      <stop offset="45%%" stop-color="#a3e635" stop-opacity="0.22"/>
+                      <stop offset="0%%" stop-color="#d4ff3b" stop-opacity="0.75"/>
+                      <stop offset="50%%" stop-color="#a3e635" stop-opacity="0.18"/>
                       <stop offset="100%%" stop-color="#a3e635" stop-opacity="0"/>
                     </radialGradient>
                     <clipPath id="cardClip">
                       <rect x="1" y="1" width="898" height="250" rx="16"/>
                     </clipPath>
+                    <pattern id="hdots" width="20" height="20" patternUnits="userSpaceOnUse">
+                      <circle cx="2" cy="2" r="1" fill="#ffffff" fill-opacity="0.07"/>
+                    </pattern>
                   </defs>
 
                   <g clip-path="url(#cardClip)">
                     <rect width="900" height="252" fill="url(#bg)"/>
-                    <rect width="900" height="252" fill="url(#glowViolet)"/>
-                    <rect width="900" height="252" fill="url(#glowLime)"/>
-                    <rect width="900" height="252" fill="url(#glowOrb)"/>
-
-                    <!-- Subtle grid dots -->
-                    <g fill="#94a3b8" fill-opacity="0.07">
-                      <circle cx="62" cy="40" r="1"/><circle cx="142" cy="40" r="1"/><circle cx="222" cy="40" r="1"/>
-                      <circle cx="302" cy="40" r="1"/><circle cx="382" cy="40" r="1"/><circle cx="462" cy="40" r="1"/>
-                      <circle cx="62" cy="120" r="1"/><circle cx="462" cy="120" r="1"/><circle cx="542" cy="120" r="1"/>
-                      <circle cx="62" cy="200" r="1"/><circle cx="142" cy="200" r="1"/><circle cx="542" cy="200" r="1"/>
-                    </g>
+                    <circle cx="150" cy="40" r="130" fill="#8b6cff" opacity="0.52" filter="url(#hblur)">
+                      <animateTransform attributeName="transform" type="translate" values="0 0;50 30;0 0" dur="11s" repeatCount="indefinite" calcMode="spline" keySplines=".45 0 .55 1;.45 0 .55 1"/>
+                    </circle>
+                    <circle cx="740" cy="210" r="145" fill="#1aa6c4" opacity="0.45" filter="url(#hblur)">
+                      <animateTransform attributeName="transform" type="translate" values="0 0;-55 -25;0 0" dur="13s" repeatCount="indefinite" calcMode="spline" keySplines=".45 0 .55 1;.45 0 .55 1"/>
+                    </circle>
+                    <circle cx="460" cy="270" r="120" fill="#d4ff3b" opacity="0.32" filter="url(#hblur)">
+                      <animateTransform attributeName="transform" type="translate" values="0 0;40 -35;0 0" dur="9s" repeatCount="indefinite" calcMode="spline" keySplines=".45 0 .55 1;.45 0 .55 1"/>
+                    </circle>
+                    <rect width="900" height="252" fill="url(#hdots)"/>
 
                     <!-- Orbital radar right side -->
-                    <g transform="translate(730,126)">
-                      <circle r="118" stroke="#64748b" stroke-opacity="0.16" stroke-width="1"/>
-                      <circle r="84" stroke="#64748b" stroke-opacity="0.20" stroke-width="1"/>
-                      <circle r="52" stroke="#38bdf8" stroke-opacity="0.28" stroke-width="1"/>
-                      <circle r="54" fill="url(#centerGlow)">
-                        <animate attributeName="opacity" values="0.72;1;0.72" dur="4s" repeatCount="indefinite"/>
+                    <g transform="translate(736,126)">
+                      <circle r="48" fill="url(#centerGlow)">
+                        <animate attributeName="opacity" values="0.7;1;0.7" dur="4s" repeatCount="indefinite"/>
                       </circle>
-
-                      <!-- Rotating orbit 1 -->
-                      <g>
-                        <animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="22s" repeatCount="indefinite"/>
-                        <circle cx="84" cy="0" r="4.5" fill="#d4ff3b"/>
-                        <circle cx="-84" cy="0" r="3" fill="#38bdf8" fill-opacity="0.85"/>
-                      </g>
-                      <!-- Rotating orbit 2 -->
-                      <g>
-                        <animateTransform attributeName="transform" type="rotate" from="360" to="0" dur="30s" repeatCount="indefinite"/>
-                        <circle cx="0" cy="-118" r="3.5" fill="#22d3ee" fill-opacity="0.85"/>
-                        <circle cx="96" cy="68" r="2.8" fill="#a855f7" fill-opacity="0.85"/>
-                      </g>
-                      <!-- Rotating inner dashed ring -->
-                      <circle r="52" stroke="#a3e635" stroke-opacity="0.38" stroke-width="1.2" stroke-dasharray="6 14">
-                        <animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="18s" repeatCount="indefinite"/>
-                      </circle>
-
-                      <!-- Center code badge -->
-                      <circle r="24" fill="#d4ff3b"/>
-                      <circle r="28" stroke="#d4ff3b" stroke-opacity="0.4" stroke-width="1.2"/>
-                      <text x="0" y="5" text-anchor="middle" font-family="%s" font-size="15" font-weight="800" fill="#091020">&lt;/&gt;</text>
+                %s
+                      <circle r="22" fill="#d4ff3b"/>
+                      <text x="0" y="6" text-anchor="middle" font-family="%s" font-size="14" font-weight="800" fill="#091020">&lt;/&gt;</text>
                     </g>
 
                     <!-- Text content -->
                     <g transform="translate(44,0)">
-                      <text x="0" y="58" font-family="%s" font-size="14" letter-spacing="0.4">
-                        <tspan fill="#94a3b8">~ </tspan><tspan fill="#d4ff3b" font-weight="700">$ </tspan><tspan fill="#e2e8f0">whoami</tspan>
-                      </text>
+                      <g font-family="%s" font-size="14" font-weight="600" letter-spacing="0.4">
+                        <text x="0" y="58" fill="#d4ff3b">~ $</text>
+                        <text x="%.1f" y="58" fill="#e8e8ef" clip-path="url(#typed)">%s</text>
+                        <rect x="%.1f" y="45" width="8" height="16" fill="#d4ff3b">
+                          <animate attributeName="x" values="%.1f;%.1f;%.1f;%.1f;%.1f" keyTimes="0;0.08;0.3;0.9;1" dur="7s" repeatCount="indefinite"/>
+                          <animate attributeName="opacity" values="1;0;1" dur="1s" repeatCount="indefinite"/>
+                        </rect>
+                      </g>
 
-                      <text x="0" y="122" font-family="%s" font-size="52" font-weight="800" letter-spacing="-1.2">
-                        <tspan fill="#f8fafc">%s </tspan><tspan fill="#d4ff3b">%s</tspan><tspan fill="#f8fafc">%s</tspan>
-                      </text>
+                      <text x="0" y="122" font-family="%s" font-size="52" font-weight="800" letter-spacing="-1.2" fill="url(#nameShimmer)">%s %s%s</text>
 
                       <text x="0" y="158" font-family="%s" font-size="16" font-weight="400" fill="#cbd5e1">%s</text>
 
@@ -922,8 +938,8 @@ public class GenerateSvgs {
 
                       <!-- Pill 2 -->
                       <rect x="186" y="184" width="276" height="32" rx="16" fill="#0f172a" fill-opacity="0.72" stroke="#334155" stroke-width="1"/>
-                      <circle cx="206" cy="200" r="4.5" fill="#34d399">
-                        <animate attributeName="opacity" values="1;0.35;1" dur="2.2s" repeatCount="indefinite"/>
+                      <circle cx="206" cy="200" r="4.2" fill="#3ddc84">
+                        <animate attributeName="r" values="4.2;6.2;4.2" dur="1.6s" repeatCount="indefinite"/>
                       </circle>
                       <text x="219" y="205" font-family="%s" font-size="12" fill="#e2e8f0">%s</text>
                     </g>
@@ -933,8 +949,13 @@ public class GenerateSvgs {
                 </svg>
                 """,
                 first, la, lr,
-                FONT_MONO, FONT_MONO, FONT_SANS,
-                first, la, lr,
+                cmdStart - 2.0, cw + 4.0, cw + 4.0,
+                rings,
+                FONT_MONO,
+                FONT_MONO,
+                cmdStart, cmd, cmdStart,
+                cmdStart, cmdStart, cursorEnd, cursorEnd, cmdStart,
+                FONT_SANS, first, la, lr,
                 FONT_SANS, esc(TAGLINE),
                 FONT_MONO, esc(PILL_PRIMARY),
                 FONT_MONO, esc(PILL_STATUS)
@@ -960,27 +981,43 @@ public class GenerateSvgs {
         int statusY = y + 12;
         int height = statusY + 26;
 
+        double step = 3.2;
+        double totalT = step * ABOUT_HEADLINES.size();
+        StringBuilder rotatingHeads = new StringBuilder();
+        for (int i = 0; i < ABOUT_HEADLINES.size(); i++) {
+            String hText = esc(ABOUT_HEADLINES.get(i));
+            double a = (i * step) / totalT;
+            double b = ((i + 1) * step) / totalT;
+            double aIn = Math.min(a + 0.03, 0.99);
+            double bOut = Math.max(b - 0.03, a + 0.04);
+            String kt = fmt("0;%.4f;%.4f;%.4f;%.4f;1", a, aIn, bOut, Math.min(b, 0.9999));
+            rotatingHeads.append(fmt("""
+                        <text x="44" y="68" font-family="%s" font-size="21.5" font-weight="800" fill="#f8fafc" letter-spacing="-0.4" opacity="0">%s
+                          <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="%s" dur="%.1fs" repeatCount="indefinite"/>
+                          <animateTransform attributeName="transform" type="translate" values="0 14;0 14;0 0;0 0;0 -12;0 -12" keyTimes="%s" dur="%.1fs" repeatCount="indefinite"/>
+                        </text>
+                    """, FONT_SANS, hText, kt, totalT, kt, totalT));
+        }
+
         return fmt("""
                 <svg xmlns="http://www.w3.org/2000/svg" width="900" height="%d" viewBox="0 0 900 %d" fill="none" role="img" aria-label="About %s">
                   <defs>
                     <linearGradient id="abg" x1="0" y1="0" x2="900" y2="%d" gradientUnits="userSpaceOnUse">
-                      <stop offset="0%%" stop-color="#0b1025"/>
-                      <stop offset="55%%" stop-color="#0d112a"/>
-                      <stop offset="100%%" stop-color="#171133"/>
+                      <stop offset="0%%" stop-color="#161c4e"/>
+                      <stop offset="55%%" stop-color="#0b1030"/>
+                      <stop offset="100%%" stop-color="#060a16"/>
                     </linearGradient>
                     <linearGradient id="aborder" x1="0" y1="0" x2="900" y2="%d" gradientUnits="userSpaceOnUse">
                       <stop offset="0%%" stop-color="#334155" stop-opacity="0.7"/>
                       <stop offset="65%%" stop-color="#4338ca" stop-opacity="0.45"/>
                       <stop offset="100%%" stop-color="#0ea5e9" stop-opacity="0.5"/>
                     </linearGradient>
-                    <radialGradient id="aglow1" cx="76%%" cy="22%%" r="48%%">
-                      <stop offset="0%%" stop-color="#6d28d9" stop-opacity="0.42"/>
-                      <stop offset="100%%" stop-color="#6d28d9" stop-opacity="0"/>
-                    </radialGradient>
-                    <radialGradient id="aglow2" cx="12%%" cy="100%%" r="40%%">
-                      <stop offset="0%%" stop-color="#1d4ed8" stop-opacity="0.22"/>
-                      <stop offset="100%%" stop-color="#1d4ed8" stop-opacity="0"/>
-                    </radialGradient>
+                    <filter id="ablur" x="-50%%" y="-50%%" width="200%%" height="200%%">
+                      <feGaussianBlur stdDeviation="48"/>
+                    </filter>
+                    <pattern id="adots" width="20" height="20" patternUnits="userSpaceOnUse">
+                      <circle cx="2" cy="2" r="1" fill="#ffffff" fill-opacity="0.06"/>
+                    </pattern>
                     <clipPath id="aclip">
                       <rect x="1" y="1" width="898" height="%d" rx="16"/>
                     </clipPath>
@@ -988,17 +1025,24 @@ public class GenerateSvgs {
 
                   <g clip-path="url(#aclip)">
                     <rect width="900" height="%d" fill="url(#abg)"/>
-                    <rect width="900" height="%d" fill="url(#aglow1)"/>
-                    <rect width="900" height="%d" fill="url(#aglow2)"/>
+                    <circle cx="790" cy="40" r="125" fill="#8b6cff" opacity="0.5" filter="url(#ablur)">
+                      <animateTransform attributeName="transform" type="translate" values="0 0;-35 28;0 0" dur="12s" repeatCount="indefinite" calcMode="spline" keySplines=".45 0 .55 1;.45 0 .55 1"/>
+                    </circle>
+                    <circle cx="850" cy="%d" r="115" fill="#1aa6c4" opacity="0.48" filter="url(#ablur)">
+                      <animateTransform attributeName="transform" type="translate" values="0 0;-28 -20;0 0" dur="10s" repeatCount="indefinite" calcMode="spline" keySplines=".45 0 .55 1;.45 0 .55 1"/>
+                    </circle>
+                    <rect width="900" height="%d" fill="url(#adots)"/>
 
-                    <text x="44" y="36" font-family="%s" font-size="12" fill="#94a3b8" letter-spacing="0.4">~/about</text>
-                    <text x="44" y="68" font-family="%s" font-size="21.5" font-weight="800" fill="#f8fafc" letter-spacing="-0.4">%s</text>
-                    <rect x="44" y="80" width="76" height="3" rx="1.5" fill="#d4ff3b"/>
+                    <text x="44" y="36" font-family="%s" font-size="12" fill="#d4ff3b" font-weight="600" letter-spacing="0.4">~/about</text>
+                %s
+                    <rect x="44" y="80" width="64" height="3.5" rx="1.75" fill="#d4ff3b">
+                      <animate attributeName="width" values="64;180;64" dur="%.1fs" repeatCount="indefinite"/>
+                    </rect>
 
                 %s
 
-                    <circle cx="49" cy="%d" r="4" fill="#34d399">
-                      <animate attributeName="opacity" values="1;0.35;1" dur="2.4s" repeatCount="indefinite"/>
+                    <circle cx="49" cy="%d" r="4.2" fill="#3ddc84">
+                      <animate attributeName="opacity" values="1;0.35;1" dur="1.6s" repeatCount="indefinite"/>
                     </circle>
                     <text x="61" y="%d" font-family="%s" font-size="13" fill="#94a3b8">
                       <tspan>%s </tspan><tspan fill="#f8fafc" font-weight="700">%s</tspan><tspan> %s </tspan><tspan fill="#f8fafc" font-weight="700">%s</tspan><tspan> %s</tspan>
@@ -1011,7 +1055,9 @@ public class GenerateSvgs {
                 height, height, esc(FIRST_NAME),
                 height, height, height - 2,
                 height, height, height,
-                FONT_MONO, FONT_SANS, esc(ABOUT_HEADLINE),
+                FONT_MONO,
+                rotatingHeads,
+                step,
                 lines,
                 statusY - 4, statusY, FONT_SANS,
                 esc(ABOUT_STATUS_PREFIX), esc(ABOUT_STATUS_HIGHLIGHT_1),
@@ -1023,23 +1069,32 @@ public class GenerateSvgs {
     private static String linkIconSvg(String kind, String accent) {
         if ("linkedin".equals(kind)) {
             return fmt("""
-                          <rect x="14" y="15" width="38" height="38" rx="10" fill="%s" fill-opacity="0.16" stroke="%s" stroke-opacity="0.45" stroke-width="1"/>
-                          <text x="33" y="40" text-anchor="middle" font-family="%s" font-size="18" font-weight="800" fill="%s">in</text>""",
-                    accent, accent, FONT_SANS, accent);
+                          <circle cx="33" cy="34" r="20" fill="%s" fill-opacity="0.16">
+                            <animate attributeName="r" values="18;22;18" dur="2.4s" repeatCount="indefinite"/>
+                          </circle>
+                          <rect x="19" y="20" width="28" height="28" rx="8" fill="%s" fill-opacity="0.18" stroke="%s" stroke-opacity="0.5" stroke-width="1"/>
+                          <text x="33" y="40" text-anchor="middle" font-family="%s" font-size="16" font-weight="800" fill="%s">in</text>""",
+                    accent, accent, accent, FONT_SANS, accent);
         }
         if ("mail".equals(kind)) {
             return fmt("""
-                          <rect x="14" y="15" width="38" height="38" rx="10" fill="%s" fill-opacity="0.16" stroke="%s" stroke-opacity="0.45" stroke-width="1"/>
-                          <rect x="23" y="26" width="20" height="16" rx="3" stroke="%s" stroke-width="1.8" fill="none"/>
-                          <path d="M24 28 L33 35 L42 28" stroke="%s" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>""",
-                    accent, accent, accent, accent);
+                          <circle cx="33" cy="34" r="20" fill="%s" fill-opacity="0.16">
+                            <animate attributeName="r" values="18;22;18" dur="2.4s" repeatCount="indefinite"/>
+                          </circle>
+                          <rect x="19" y="20" width="28" height="28" rx="8" fill="%s" fill-opacity="0.18" stroke="%s" stroke-opacity="0.5" stroke-width="1"/>
+                          <rect x="24" y="27" width="18" height="14" rx="2.5" stroke="%s" stroke-width="1.7" fill="none"/>
+                          <path d="M25 29 L33 35 L41 29" stroke="%s" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" fill="none"/>""",
+                    accent, accent, accent, accent, accent);
         }
         return fmt("""
-                      <rect x="14" y="15" width="38" height="38" rx="10" fill="%s" fill-opacity="0.16" stroke="%s" stroke-opacity="0.45" stroke-width="1"/>
-                      <circle cx="33" cy="34" r="9.5" stroke="%s" stroke-width="1.7" fill="none"/>
-                      <ellipse cx="33" cy="34" rx="4.2" ry="9.5" stroke="%s" stroke-width="1.4" fill="none"/>
-                      <line x1="23.8" y1="34" x2="42.2" y2="34" stroke="%s" stroke-width="1.4"/>""",
-                accent, accent, accent, accent, accent);
+                      <circle cx="33" cy="34" r="20" fill="%s" fill-opacity="0.16">
+                        <animate attributeName="r" values="18;22;18" dur="2.4s" repeatCount="indefinite"/>
+                      </circle>
+                      <rect x="19" y="20" width="28" height="28" rx="8" fill="%s" fill-opacity="0.18" stroke="%s" stroke-opacity="0.5" stroke-width="1"/>
+                      <circle cx="33" cy="34" r="8.5" stroke="%s" stroke-width="1.6" fill="none"/>
+                      <ellipse cx="33" cy="34" rx="3.8" ry="8.5" stroke="%s" stroke-width="1.3" fill="none"/>
+                      <line x1="24.8" y1="34" x2="41.2" y2="34" stroke="%s" stroke-width="1.3"/>""",
+                accent, accent, accent, accent, accent, accent);
     }
 
     static String renderLinkCard(LinkItem item) {
@@ -1048,28 +1103,28 @@ public class GenerateSvgs {
                 <svg xmlns="http://www.w3.org/2000/svg" width="290" height="68" viewBox="0 0 290 68" fill="none" role="img" aria-label="%s: %s">
                   <defs>
                     <linearGradient id="lbg" x1="0" y1="0" x2="290" y2="68" gradientUnits="userSpaceOnUse">
-                      <stop offset="0%%" stop-color="#0b1025"/>
-                      <stop offset="100%%" stop-color="#121433"/>
+                      <stop offset="0%%" stop-color="#161c4e"/>
+                      <stop offset="100%%" stop-color="#0b1030"/>
                     </linearGradient>
-                    <radialGradient id="lglow" cx="15%%" cy="50%%" r="55%%">
-                      <stop offset="0%%" stop-color="%s" stop-opacity="0.16"/>
-                      <stop offset="100%%" stop-color="%s" stop-opacity="0"/>
-                    </radialGradient>
+                    <clipPath id="lclip">
+                      <rect x="1" y="1" width="288" height="66" rx="13"/>
+                    </clipPath>
                   </defs>
-                  <rect x="1" y="1" width="288" height="66" rx="13" fill="url(#lbg)" stroke="#263056" stroke-width="1.2"/>
-                  <rect x="1" y="1" width="288" height="66" rx="13" fill="url(#lglow)"/>
-                  %s
-                  <text x="64" y="29" font-family="%s" font-size="10.5" fill="#94a3b8">%s</text>
-                  <text x="64" y="47" font-family="%s" font-size="%s" font-weight="700" fill="#f8fafc">%s</text>
-                  <text x="274" y="39" text-anchor="end" font-family="%s" font-size="14" font-weight="700" fill="#d4ff3b">-&gt;</text>
+                  <g clip-path="url(#lclip)">
+                    <rect width="290" height="68" fill="url(#lbg)"/>
+                    %s
+                    <text x="64" y="29" font-family="%s" font-size="10.5" fill="#9aa0c4">%s</text>
+                    <text x="64" y="47" font-family="%s" font-size="%s" font-weight="700" fill="#f8fafc">%s</text>
+                    <text x="274" y="39" text-anchor="end" font-family="%s" font-size="14" font-weight="700" fill="%s">-&gt;</text>
+                  </g>
+                  <rect x="1" y="1" width="288" height="66" rx="13" stroke="#ffffff" stroke-opacity="0.14" stroke-width="1.2"/>
                 </svg>
                 """,
                 esc(item.title()), esc(item.subtitle()),
-                item.accent(), item.accent(),
                 linkIconSvg(item.icon(), item.accent()),
                 FONT_MONO, esc(item.title()),
                 FONT_SANS, subSize, esc(item.subtitle()),
-                FONT_MONO
+                FONT_MONO, item.accent()
         );
     }
 
@@ -1078,64 +1133,77 @@ public class GenerateSvgs {
                 <svg xmlns="http://www.w3.org/2000/svg" width="900" height="44" viewBox="0 0 900 44" fill="none" role="img" aria-label="Featured work section header">
                   <defs>
                     <linearGradient id="fhbg" x1="0" y1="0" x2="900" y2="0" gradientUnits="userSpaceOnUse">
-                      <stop offset="0%%" stop-color="#0c122b"/>
-                      <stop offset="100%%" stop-color="#0f1126"/>
+                      <stop offset="0%%" stop-color="#161c4e"/>
+                      <stop offset="100%%" stop-color="#0b1030"/>
                     </linearGradient>
+                    <linearGradient id="fhbeam" x1="0" x2="1">
+                      <stop offset="0" stop-color="#d4ff3b" stop-opacity="0"/>
+                      <stop offset="0.5" stop-color="#d4ff3b" stop-opacity="0.9"/>
+                      <stop offset="1" stop-color="#d4ff3b" stop-opacity="0"/>
+                    </linearGradient>
+                    <clipPath id="fhclip">
+                      <rect x="1" y="1" width="898" height="42" rx="12"/>
+                    </clipPath>
                   </defs>
-                  <rect x="1" y="1" width="898" height="42" rx="12" fill="url(#fhbg)" stroke="#263056" stroke-width="1.2"/>
-                  <rect x="2" y="40" width="440" height="2.5" rx="1.2" fill="#d4ff3b" fill-opacity="0.8"/>
-                  <text x="26" y="27" font-family="%s" font-size="12.5" font-weight="600" fill="#cbd5e1">~/featured-work</text>
-                  <text x="874" y="27" text-anchor="end" font-family="%s" font-size="11.5" fill="#94a3b8">things I've built and shipped</text>
+                  <g clip-path="url(#fhclip)">
+                    <rect width="900" height="44" fill="url(#fhbg)"/>
+                    <rect y="41" width="240" height="3" fill="url(#fhbeam)">
+                      <animate attributeName="x" values="-240;900" dur="5s" repeatCount="indefinite"/>
+                    </rect>
+                    <text x="26" y="27" font-family="%s" font-size="12.5" font-weight="600" fill="#d4ff3b">~/featured-work</text>
+                    <text x="874" y="27" text-anchor="end" font-family="%s" font-size="11.5" fill="#9aa0c4">things I've built and shipped</text>
+                  </g>
+                  <rect x="1" y="1" width="898" height="42" rx="12" stroke="#ffffff" stroke-opacity="0.14" stroke-width="1.2"/>
                 </svg>
                 """, FONT_MONO, FONT_MONO);
     }
 
     static String renderProjectCard(ProjectItem proj) {
+        String acc = proj.glowA();
         return fmt("""
                 <svg xmlns="http://www.w3.org/2000/svg" width="442" height="136" viewBox="0 0 442 136" fill="none" role="img" aria-label="%s">
                   <defs>
                     <linearGradient id="pbg" x1="0" y1="0" x2="442" y2="136" gradientUnits="userSpaceOnUse">
-                      <stop offset="0%%" stop-color="#0a1024"/>
-                      <stop offset="100%%" stop-color="#111633"/>
+                      <stop offset="0%%" stop-color="#161c4e"/>
+                      <stop offset="60%%" stop-color="#0b1030"/>
+                      <stop offset="100%%" stop-color="#060a16"/>
                     </linearGradient>
-                    <radialGradient id="pg1" cx="92%%" cy="18%%" r="55%%">
-                      <stop offset="0%%" stop-color="%s" stop-opacity="0.22"/>
-                      <stop offset="100%%" stop-color="%s" stop-opacity="0"/>
-                    </radialGradient>
-                    <radialGradient id="pg2" cx="12%%" cy="95%%" r="50%%">
-                      <stop offset="0%%" stop-color="%s" stop-opacity="0.18"/>
-                      <stop offset="100%%" stop-color="%s" stop-opacity="0"/>
-                    </radialGradient>
+                    <linearGradient id="pbeam" x1="0" x2="1">
+                      <stop offset="0" stop-color="%s" stop-opacity="0"/>
+                      <stop offset="0.5" stop-color="%s" stop-opacity="0.95"/>
+                      <stop offset="1" stop-color="%s" stop-opacity="0"/>
+                    </linearGradient>
                     <clipPath id="pclip">
                       <rect x="1" y="1" width="440" height="134" rx="14"/>
                     </clipPath>
                   </defs>
                   <g clip-path="url(#pclip)">
                     <rect width="442" height="136" fill="url(#pbg)"/>
-                    <rect width="442" height="136" fill="url(#pg1)"/>
-                    <rect width="442" height="136" fill="url(#pg2)"/>
-                    <circle cx="386" cy="24" r="56" fill="#ffffff" fill-opacity="0.025"/>
+                    <circle cx="408" cy="-8" r="88" fill="%s" opacity="0.16"/>
+                    <rect y="0" width="180" height="3" fill="url(#pbeam)">
+                      <animate attributeName="x" values="-180;442" dur="3.2s" repeatCount="indefinite"/>
+                    </rect>
 
                     <text x="26" y="38" font-family="%s" font-size="19" font-weight="800" fill="#f8fafc" letter-spacing="-0.3">%s</text>
                     <text x="26" y="64" font-family="%s" font-size="13" fill="#cbd5e1">%s</text>
                     <text x="26" y="83" font-family="%s" font-size="13" fill="#cbd5e1">%s</text>
 
-                    <line x1="26" y1="100" x2="416" y2="100" stroke="#334155" stroke-opacity="0.5" stroke-width="1"/>
+                    <line x1="26" y1="100" x2="416" y2="100" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
                     <circle cx="31" cy="117" r="4.2" fill="%s"/>
-                    <text x="42" y="121" font-family="%s" font-size="11.5" fill="#94a3b8">%s</text>
-                    <text x="416" y="121" text-anchor="end" font-family="%s" font-size="11.5" font-weight="700" fill="#d4ff3b">%s</text>
+                    <text x="42" y="121" font-family="%s" font-size="11.5" fill="#d0d0da">%s</text>
+                    <text x="416" y="121" text-anchor="end" font-family="%s" font-size="11.5" font-weight="700" fill="%s">%s</text>
                   </g>
-                  <rect x="1" y="1" width="440" height="134" rx="14" stroke="#28335c" stroke-width="1.3"/>
+                  <rect x="1" y="1" width="440" height="134" rx="14" stroke="#ffffff" stroke-opacity="0.14" stroke-width="1.3"/>
                 </svg>
                 """,
                 esc(proj.title()),
-                proj.glowA(), proj.glowA(),
-                proj.glowB(), proj.glowB(),
+                acc, acc, acc,
+                acc,
                 FONT_SANS, esc(proj.title()),
                 FONT_SANS, esc(proj.desc1()),
                 FONT_SANS, esc(proj.desc2()),
                 proj.langColor(), FONT_MONO, esc(proj.lang()),
-                FONT_MONO, esc(proj.cta())
+                FONT_MONO, acc, esc(proj.cta())
         );
     }
 
@@ -1197,7 +1265,7 @@ public class GenerateSvgs {
     }
 
     // -----------------------------------------------------------------------
-    // 3D City (year-in-code.svg) — ported from Yadavbalbir/Yadavbalbir/scripts/city.py
+    // 3D City (year-in-code.svg) — animated isometric skyline and stats
     // -----------------------------------------------------------------------
 
     private static final String CITY_FONT = "Segoe UI,Helvetica,Arial,sans-serif";
@@ -1503,7 +1571,7 @@ public class GenerateSvgs {
     }
 
     // -----------------------------------------------------------------------
-    // Fish Tank (fish-tank.svg) — ported from Yadavbalbir/Yadavbalbir/scripts/fish.py
+    // Fish Tank (fish-tank.svg) — BFS empty-day swim path and animated feeding
     // -----------------------------------------------------------------------
 
     record GridCell(int c, int r) {}
