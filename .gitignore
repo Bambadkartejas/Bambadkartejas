@@ -1,0 +1,4 @@
+preview/
+scripts/__pycache__/
+*.pyc
+*.class
