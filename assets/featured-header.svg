@@ -1,12 +1,25 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="900" height="44" viewBox="0 0 900 44" fill="none" role="img" aria-label="Featured work section header">
   <defs>
     <linearGradient id="fhbg" x1="0" y1="0" x2="900" y2="0" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#0c122b"/>
-      <stop offset="100%" stop-color="#0f1126"/>
+      <stop offset="0%" stop-color="#161c4e"/>
+      <stop offset="100%" stop-color="#0b1030"/>
     </linearGradient>
+    <linearGradient id="fhbeam" x1="0" x2="1">
+      <stop offset="0" stop-color="#d4ff3b" stop-opacity="0"/>
+      <stop offset="0.5" stop-color="#d4ff3b" stop-opacity="0.9"/>
+      <stop offset="1" stop-color="#d4ff3b" stop-opacity="0"/>
+    </linearGradient>
+    <clipPath id="fhclip">
+      <rect x="1" y="1" width="898" height="42" rx="12"/>
+    </clipPath>
   </defs>
-  <rect x="1" y="1" width="898" height="42" rx="12" fill="url(#fhbg)" stroke="#263056" stroke-width="1.2"/>
-  <rect x="2" y="40" width="440" height="2.5" rx="1.2" fill="#d4ff3b" fill-opacity="0.8"/>
-  <text x="26" y="27" font-family="'JetBrains Mono', 'Cascadia Code', Consolas, 'Liberation Mono', Menlo, monospace" font-size="12.5" font-weight="600" fill="#cbd5e1">~/featured-work</text>
-  <text x="874" y="27" text-anchor="end" font-family="'JetBrains Mono', 'Cascadia Code', Consolas, 'Liberation Mono', Menlo, monospace" font-size="11.5" fill="#94a3b8">things I've built and shipped</text>
+  <g clip-path="url(#fhclip)">
+    <rect width="900" height="44" fill="url(#fhbg)"/>
+    <rect y="41" width="240" height="3" fill="url(#fhbeam)">
+      <animate attributeName="x" values="-240;900" dur="5s" repeatCount="indefinite"/>
+    </rect>
+    <text x="26" y="27" font-family="'JetBrains Mono', 'Cascadia Code', Consolas, 'Liberation Mono', Menlo, monospace" font-size="12.5" font-weight="600" fill="#d4ff3b">~/featured-work</text>
+    <text x="874" y="27" text-anchor="end" font-family="'JetBrains Mono', 'Cascadia Code', Consolas, 'Liberation Mono', Menlo, monospace" font-size="11.5" fill="#9aa0c4">things I've built and shipped</text>
+  </g>
+  <rect x="1" y="1" width="898" height="42" rx="12" stroke="#ffffff" stroke-opacity="0.14" stroke-width="1.2"/>
 </svg>
